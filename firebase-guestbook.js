@@ -2,6 +2,8 @@
    Firebase 공유 방명록
    [수정] Firebase 연결 정보와 한 번에 표시할 글 수: config.js
    [수정] 버튼/공개 안내: index.html, 방명록 모양: firebase-guestbook.css
+   [수정] 페이지 번호 버튼/디자인: 이 파일의 PAGER 설정 및 스타일
+   [사용] 이 JS 파일만 교체하면 됩니다. Firebase 데이터/보안 규칙 변경 불필요.
    [주의] 저장 필드나 글자 수를 변경할 때는 Firestore 보안 규칙도 함께 변경.
    ================================================================ */
 const settings = window.WEDDING?.guestbook;
@@ -42,13 +44,101 @@ async function connectGuestbook() {
   const db = getFirestore(app);
   // [주의] 컬렉션 이름은 보안 규칙과 같아야 합니다.
   const entries = collection(db, "guestbook");
+  // [수정] config.js guestbook.pageSize 값 (기본 5개, 허용 범위 1~9개).
+  // Firestore 보안 규칙은 한 쿼리에 최대 10개를 허용하며 다음 페이지 확인을 위해 1개를 추가 조회.
   const pageSize = Math.min(9, Math.max(1, Math.floor(Number(settings.pageSize) || 5)));
-  let cursor = null;
+  const PAGER = {
+    maxButtons: 5, // [수정] 한 번에 표시할 페이지 번호 개수
+    prevText: "‹", nextText: "›", // [수정] 이전/다음 버튼 아이콘
+    scrollToList: true, // [수정] 페이지 이동 시 목록 상단으로 스크롤
+  };
+  let currentPage = 1;
+  let cursors = [null]; // 각 페이지를 가져올 때 사용한 Firestore 커서, 첫 페이지는 null
   let loading = false;
   let writing = false;
   let hasMore = false;
   let listOkay = false;
-  const shown = new Set();
+
+  // [기능] 기존 더 보기 버튼을 숨기고 실제 이전/다음/페이지 번호 탐색을 생성합니다.
+  // HTML 파일이나 기존 디자인 CSS에 손댈 필요 없습니다.
+  more.hidden = true;
+  more.disabled = true;
+  const pager = document.createElement("nav");
+  pager.id = "guestPagination";
+  pager.className = "guest-pager";
+  pager.setAttribute("aria-label", "방명록 페이지");
+  pager.hidden = true;
+  const prev = document.createElement("button");
+  prev.type = "button";
+  prev.textContent = PAGER.prevText;
+  prev.setAttribute("aria-label", "이전 방명록 페이지");
+  const numbers = document.createElement("div");
+  numbers.className = "guest-page-numbers";
+  const next = document.createElement("button");
+  next.type = "button";
+  next.textContent = PAGER.nextText;
+  next.setAttribute("aria-label", "다음 방명록 페이지");
+  const pageStatus = document.createElement("p");
+  pageStatus.className = "guest-page-status";
+  pageStatus.setAttribute("aria-live", "polite");
+  pageStatus.hidden = true;
+  pager.append(prev, numbers, next);
+  more.after(pager, pageStatus);
+  // [수정] 페이지 버튼의 여백, 테두리, 색상, 글자 크기.
+  const pagerStyle = document.createElement("style");
+  pagerStyle.textContent = `
+    .guest-pager {
+      display: flex; justify-content: center; align-items: center;
+      gap: 6px; flex-wrap: wrap; margin-top: 18px;
+    }
+    .guest-pager[hidden], .guest-page-status[hidden] { display: none !important; }
+    .guest-page-numbers { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+    .guest-pager button {
+      min-width: 36px; min-height: 40px; padding: 6px 8px; box-sizing: border-box;
+      background: var(--zine-paper, #fffaf7); border: 1px solid var(--zine-ink, #493d35);
+      color: var(--zine-ink, #493d35); border-radius: 0; font: 500 13px/1.2 var(--sans, sans-serif);
+      cursor: pointer; touch-action: manipulation;
+    }
+    .guest-pager > button { font-size: 22px; font-weight: 400; }
+    .guest-pager button[aria-current="page"] {
+      background: var(--zine-pink, #cf7d9f); color: var(--zine-ink, #241b27);
+      border-color: var(--zine-ink, #241b27); box-shadow: 2px 2px 0 var(--zine-ink, #241b27);
+    }
+    .guest-pager button:disabled:not([aria-current="page"]) { opacity: .35; cursor: default; }
+    .guest-pager button:focus-visible { outline: 2px solid var(--zine-pink-dark, #a34e76); outline-offset: 3px; }
+    .guest-page-status { margin: 9px 0 0; color: var(--zine-muted, #72675f); font: 12px/1.5 var(--sans, sans-serif); text-align: center; }
+    @media (max-width: 340px) { .guest-pager { gap: 4px; } .guest-page-numbers { gap: 3px; } .guest-pager button { min-width: 30px; padding: 5px; } }
+  `;
+  document.head.append(pagerStyle);
+
+  function syncControls() {
+    const busy = loading || writing;
+    submit.disabled = busy || !listOkay;
+    refresh.disabled = busy;
+    more.hidden = true;
+    more.disabled = true;
+    prev.disabled = busy || currentPage <= 1;
+    next.disabled = busy || !hasMore;
+    pager.hidden = !listOkay || (!hasMore && currentPage === 1);
+    pageStatus.hidden = pager.hidden;
+    pageStatus.textContent = currentPage + " 페이지";
+    numbers.replaceChildren();
+    // [기능] 방문한 페이지와 다음 페이지가 있는 경우에만 번호를 표시합니다.
+    // 전체 글을 한꺼번에 읽어 총 페이지 수를 계산하지 않아도 무제한 페이지를 탐색할 수 있습니다.
+    const lastKnown = cursors.length;
+    const count = Math.max(1, Math.min(7, Math.floor(Number(PAGER.maxButtons) || 5), lastKnown));
+    const first = Math.max(1, Math.min(currentPage - Math.floor(count / 2), lastKnown - count + 1));
+    for (let i = first; i < first + count; i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = String(i);
+      b.setAttribute("aria-label", "방명록 " + i + " 페이지");
+      if (i === currentPage) b.setAttribute("aria-current", "page");
+      b.disabled = busy || i === currentPage;
+      b.addEventListener("click", () => loadEntries(i, {scroll: true}));
+      numbers.append(b);
+    }
+  }
 
   // [수정] 작성 날짜 표시 방식 (한국 시간 기준).
   const dateFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -67,7 +157,6 @@ async function connectGuestbook() {
   }
 
   function renderEntry(snapshot) {
-    if (shown.has(snapshot.id)) return;
     const data = snapshot.data();
     const article = document.createElement("article");
     article.className = "entry";
@@ -88,54 +177,70 @@ async function connectGuestbook() {
     note.textContent = typeof data.note === "string" ? data.note : "";
     article.append(header, note);
     list.append(article);
-    shown.add(snapshot.id);
   }
 
-  async function loadEntries(reset = false) {
-    if (loading) return;
+  async function loadEntries(target = 1, {reset = false, scroll = false, internal = false} = {}) {
+    if (loading || (writing && !internal)) return;
+    target = reset ? 1 : Math.max(1, Math.floor(Number(target) || 1));
+    if (!reset && target > cursors.length) return;
     loading = true;
-    submit.disabled = true;
-    refresh.disabled = true;
-    more.disabled = true;
+    syncControls();
     list.setAttribute("aria-busy", "true");
     status(listStatus, "축하 메시지를 불러오는 중입니다.");
     try {
-      // [기능] 최신 등록순 / 한 번에 필요한 글만 읽습니다.
-      const constraints = [orderBy("createdAt", "desc")];
-      if (!reset && cursor) constraints.push(startAfter(cursor));
-      constraints.push(limit(pageSize + 1)); // 다음 페이지 존재 확인용 글 1개 포함
-      const result = await getDocsFromServer(query(entries, ...constraints));
-      if (reset) {
-        list.replaceChildren();
-        shown.clear();
-        cursor = null;
+      const fetchPage = (cursor) => {
+        const constraints = [orderBy("createdAt", "desc")];
+        if (cursor) constraints.push(startAfter(cursor));
+        constraints.push(limit(pageSize + 1)); // 다음 페이지 존재 확인용 글 1개 포함
+        return getDocsFromServer(query(entries, ...constraints));
+      };
+      let result = await fetchPage(reset ? null : cursors[target - 1]);
+      // [기능] 관리자 삭제 등으로 현재 페이지가 비었으면 첫 페이지를 다시 가져옵니다.
+      if (target > 1 && !result.docs.length) {
+        target = 1;
+        reset = true;
+        result = await fetchPage(null);
       }
       const page = result.docs.slice(0, pageSize);
+      const nextExists = result.docs.length > pageSize;
+      const nextCursor = nextExists ? page[page.length - 1] : null;
+      // 새 페이지 조회가 성공한 후에만 기존 글을 바꿔 네트워크 오류 시 내용이 사라지지 않도록 합니다.
+      list.replaceChildren();
       page.forEach(renderEntry);
-      if (page.length) cursor = page[page.length - 1];
-      hasMore = result.docs.length > pageSize;
+      if (reset) cursors = [null];
+      if (nextExists) {
+        const old = cursors[target];
+        // 상단에 새 글이 쌓였거나 삭제되었다면 이후 커서를 재계산합니다.
+        if (!old || old.id !== nextCursor.id) cursors = cursors.slice(0, target);
+        cursors[target] = nextCursor;
+      } else {
+        cursors.length = target;
+      }
+      currentPage = target;
+      hasMore = nextExists;
       const wasConnected = listOkay;
       listOkay = true;
       if (!wasConnected && !writing) status(submitStatus, "");
-      // [수정] 작성된 글이 없을 때 보여줄 안내.
-      status(listStatus, shown.size ? "" : "첫 번째 축하 메시지를 남겨주세요.");
+      status(listStatus, page.length ? "" : "첫 번째 축하 메시지를 남겨주세요.");
+      if (scroll && PAGER.scrollToList) {
+        requestAnimationFrame(() => tools.scrollIntoView({block: "start",
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"}));
+      }
     } catch (error) {
       console.error("방명록 조회 실패", error);
       status(listStatus, "메시지를 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.", true);
     } finally {
       loading = false;
       list.removeAttribute("aria-busy");
-      refresh.disabled = writing;
-      more.disabled = writing;
-      more.hidden = !hasMore;
-      submit.disabled = writing || !listOkay;
+      syncControls();
       updateLayout();
     }
   }
 
   tools.hidden = false;
-  refresh.addEventListener("click", () => loadEntries(true));
-  more.addEventListener("click", () => loadEntries(false));
+  refresh.addEventListener("click", () => loadEntries(1, {reset: true}));
+  prev.addEventListener("click", () => loadEntries(currentPage - 1, {scroll: true}));
+  next.addEventListener("click", () => loadEntries(currentPage + 1, {scroll: true}));
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -152,9 +257,7 @@ async function connectGuestbook() {
       return;
     }
     writing = true;
-    submit.disabled = true;
-    refresh.disabled = true;
-    more.disabled = true;
+    syncControls();
     nameInput.readOnly = true;
     noteInput.readOnly = true;
     status(submitStatus, "축하 메시지를 저장하고 있습니다.");
@@ -167,14 +270,14 @@ async function connectGuestbook() {
       // 동일한 익명 계정은 하나의 메시지만 작성할 수 있습니다.
       if ((await getDocFromServer(entryRef)).exists()) {
         status(submitStatus, "이미 축하 메시지를 남겨주셨어요. 감사합니다!");
-        await loadEntries(true);
+        await loadEntries(1, {reset: true, internal: true});
         return;
       }
       // [기능] 서버에서 기록한 작성 시간을 사용합니다. 규칙상 수정/삭제는 불가능합니다.
       await setDoc(entryRef, { name, note, createdAt: serverTimestamp() });
       form.reset();
       status(submitStatus, "소중한 축하 메시지가 등록되었습니다. 감사합니다!");
-      await loadEntries(true);
+      await loadEntries(1, {reset: true, internal: true});
     } catch (error) {
       console.error("방명록 등록 실패", error);
       // 여러 탭에서 동시에 등록한 경우에도 이미 저장된 글을 덮어쓰지 않습니다.
@@ -184,7 +287,7 @@ async function connectGuestbook() {
       }
       if (alreadyWritten) {
         status(submitStatus, "이미 축하 메시지를 남겨주셨어요. 감사합니다!");
-        await loadEntries(true);
+        await loadEntries(1, {reset: true, internal: true});
       } else {
         status(submitStatus, "메시지를 등록하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", true);
       }
@@ -192,14 +295,12 @@ async function connectGuestbook() {
       writing = false;
       nameInput.readOnly = false;
       noteInput.readOnly = false;
-      submit.disabled = !listOkay;
-      refresh.disabled = false;
-      more.disabled = false;
+      syncControls();
       updateLayout();
     }
   });
 
   // [기능] 페이지를 열면 먼저 공유 메시지를 불러옵니다. 조회 성공 후 작성 버튼을 활성화.
-  await loadEntries(true);
+  await loadEntries(1, {reset: true});
   status(submitStatus, listOkay ? "" : "방명록 연결을 확인해 주세요. 목록 새로고침 후 작성할 수 있습니다.");
 }

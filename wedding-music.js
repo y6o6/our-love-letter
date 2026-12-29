@@ -5,13 +5,16 @@
    index.html의 <head>에서 <script defer src="wedding-music.js"></script>
    를 한 줄 추가하세요.
    [수정] 아래 MUSIC 설정에서 음악 파일, 반복, 볼륨을 편집할 수 있습니다.
-   iOS/Android 브라우저 정책상 자동재생하지 않고 음표 버튼을 누르면 재생됩니다.
+   [기능] 자동재생 시도 → 제한 시 첫 터치/클릭에서 재시도 → 직접 정지 시 자동재생 해제.
    =================================================================== */
 (() => {
   const MUSIC = {
     src: "music/our-love-letter.mp3", // [수정] 사용할 음원 경로
-    volume: .75, // [수정] 0~1. iOS는 기기 볼륨을 적용할 수 있습니다.
+    volume: .4, // [수정] 0~1. iOS는 기기 볼륨을 적용할 수 있습니다.
     loop: true, // [수정] true면 반복 재생
+    autoplay: true, // [수정] 접속 시 자동재생 시도 (브라우저가 허용하는 경우)
+    firstGesture: true, // [수정] 자동재생 제한 시 첫 터치/클릭에서 재생 시도
+    showTapHint: true, // [수정] 자동재생 제한 시 작은 재생 안내 표시
     labelOn: "배경음악 정지",
     labelOff: "배경음악 재생"
   };
@@ -94,9 +97,9 @@
 
   const audio = document.createElement("audio");
   audio.id = "weddingMusic";
-  audio.preload = "none";
+  audio.preload = MUSIC.autoplay ? "metadata" : "none";
   audio.src = MUSIC.src;
-  audio.loop = !!MUSIC.loop; // [기능] 음악을 재생하기 전까지 음원 다운로드 최소화.
+  audio.loop = !!MUSIC.loop;
   audio.setAttribute("playsinline", "");
   audio.hidden = true;
   try { audio.volume = Math.max(0, Math.min(1, Number(MUSIC.volume) || 0)); } catch (_) {}
@@ -117,48 +120,121 @@
   status.hidden = true;
   document.body.append(audio, button, status);
   let statusTimer = null, pending = false;
+  let attempt = 0;
+  let stoppedByUser = false;
+  let gestureArmed = false;
 
   function update() {
     const playing = !audio.paused && !audio.ended;
     button.setAttribute("aria-pressed", String(playing));
     button.setAttribute("aria-label", playing ? MUSIC.labelOn : MUSIC.labelOff);
     button.title = playing ? MUSIC.labelOn : MUSIC.labelOff;
+    if (pending) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
   }
-  function announce(message) {
+
+  function clearStatus() {
+    clearTimeout(statusTimer);
+    status.hidden = true;
+  }
+
+  function announce(message, persist = false) {
     clearTimeout(statusTimer);
     status.textContent = message;
     status.hidden = false;
-    statusTimer = setTimeout(() => { status.hidden = true; }, 3800);
-  }
-  function fail() {
-    pending = false;
-    button.removeAttribute("aria-busy");
-    update();
-    announce("음악을 재생하지 못했어요. 인터넷 연결 또는 음원 파일을 확인해 주세요.");
+    if (!persist) statusTimer = setTimeout(() => { status.hidden = true; }, 3800);
   }
 
-  button.addEventListener("click", async () => {
-    if (pending) return;
+  // [기능] 초기 재생이 막혀도 사용자 터치가 들어오는 순간 직접 play()를 실행.
+  // 자동재생 제한은 파일 오류와 구분합니다. 한 번 실패해도 다음 제스처에서 재시도.
+  function armGesture() {
+    if (gestureArmed || stoppedByUser || !MUSIC.firstGesture) return;
+    gestureArmed = true;
+    document.addEventListener("click", onGesture, true);
+    document.addEventListener("touchend", onGesture, {capture: true, passive: true});
+  }
+
+  function disarmGesture() {
+    if (!gestureArmed) return;
+    gestureArmed = false;
+    document.removeEventListener("click", onGesture, true);
+    document.removeEventListener("touchend", onGesture, true);
+  }
+
+  function onGesture(event) {
+    // [기능] 음표 버튼의 클릭은 전용 핸들러에 맡겨 중복 재생/정지를 방지.
+    if (!event.isTrusted || button.contains(event.target) || stoppedByUser) return;
+    // 이미 재생이 시작됐거나 로딩 중이면 중복 재생하지 않습니다.
+    if (!audio.paused && !audio.ended) return;
+    startPlayback("gesture");
+  }
+
+  function showBlocked() {
+    if (MUSIC.autoplay && !stoppedByUser) armGesture();
+    if (MUSIC.showTapHint) {
+      announce(MUSIC.firstGesture ? "화면을 터치하면 음악이 재생돼요. ♫" :
+        "음표 버튼을 누르면 음악이 재생돼요. ♫", true);
+    }
+  }
+
+  function showError() {
+    announce("음악을 재생하지 못했어요. 음표 버튼을 다시 누르거나 음원 연결을 확인해 주세요.");
+  }
+
+  // [기능] 실제 재생은 사용자 클릭/터치 핸들러 안에서 지연 없이 호출합니다.
+  // 타이머, 스크롤, 강제 음소거 해제 등으로 브라우저의 차단을 우회하지 않습니다.
+  async function startPlayback(source) {
+    const id = ++attempt;
+    pending = true;
+    update();
+    try {
+      if (audio.error && source !== "auto") audio.load();
+      // iOS에서 유효한 사용자 제스처를 유지하려면 이 호출 이전에 await를 두지 마세요.
+      await audio.play();
+      if (id !== attempt) return;
+      disarmGesture();
+      clearStatus();
+    } catch (error) {
+      if (id !== attempt) return;
+      if (error?.name === "NotAllowedError") showBlocked();
+      else if (error?.name !== "AbortError") showError();
+    } finally {
+      if (id === attempt) { pending = false; update(); }
+    }
+  }
+
+  button.addEventListener("click", () => {
     if (!audio.paused && !audio.ended) {
+      // [기능] 수동 정지 후 다른 영역을 터치해도 음악을 다시 켜지 않습니다.
+      stoppedByUser = true;
+      ++attempt;
+      pending = false;
+      disarmGesture();
       audio.pause();
+      clearStatus();
       update();
       return;
     }
-    // [기능] 클릭 이벤트 안에서 직접 play를 호출하여 iPhone의 재생 정책 준수.
-    pending = true;
-    button.setAttribute("aria-busy", "true");
-    try {
-      if (audio.error) audio.load();
-      await audio.play();
-      status.hidden = true;
-    } catch (_) { fail(); }
-    finally {
-      pending = false;
-      button.removeAttribute("aria-busy");
-      update();
-    }
+    stoppedByUser = false;
+    startPlayback("button");
   });
+
   for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, update);
-  audio.addEventListener("error", fail);
+  audio.addEventListener("playing", () => {
+    disarmGesture();
+    clearStatus();
+    update();
+  });
+  audio.addEventListener("error", () => {
+    if (!pending) showError();
+    update();
+  });
+
   update();
+  // [기능] PC/Safari/카카오톡 등에서 자동재생을 허용하는 경우 바로 시작됩니다.
+  // 차단되는 환경에서는 화면 내 첫 실제 사용자 제스처 또는 음표 버튼이 필요합니다.
+  if (MUSIC.autoplay) {
+    armGesture();
+    startPlayback("auto");
+  }
 })();
