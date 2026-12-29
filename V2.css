@@ -38,7 +38,7 @@
     /* [수정] &의 위쪽 여백 1칸. JIEUN도 함께 한 칸 아래로 이동 */
     --cover-bride-indent: calc(var(--zine-grid) * .35);
     /* [수정] JIEUN 오른쪽 여백: 값을 키우면 왼쪽으로 이동 */
-    --cover-grid-opacity: 0.28;
+    --cover-grid-opacity: 0;
     /* [수정] 모눈 선 투명도: 0=숨김, 1=진하게 */
     --zine-grid: 25px;
     /* [수정] 메인 포스터 모눈 칸 크기 */
@@ -200,7 +200,7 @@ body {
 .oval-frame::before {
     background-image: radial-gradient(#2228 .35px, transparent .7px);
     background-size: 3px 3px;
-    opacity: 0.12;
+    opacity: 0;
     mix-blend-mode: multiply;
 }
 /* [수정] 모눈 격자의 선 색/투명도. 사진에만 적용되고 원본에는 영향 없음. */
