@@ -677,7 +677,7 @@ $("#share").addEventListener("click", async () => {
   const url = location.href.split("#")[0];
   try {
     if (navigator.share) {
-      await navigator.share({ title: W.groom.en + " & " + W.bride.en + "의 결혼식", text: koDateTime, url });
+      await navigator.share({ url });
       return;
     }
   } catch (error) { if (error.name === "AbortError") return; }
