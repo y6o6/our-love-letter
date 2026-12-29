@@ -5,7 +5,7 @@
    ================================================================ */
 // [수정 가능한 기능 설정] 숫자를 변경할 때는 단위에 유의하세요.
 const UI = {
-  mapZoom: 16,         // 지도 확대 수준 (숫자가 클수록 확대)
+  mapZoom: 4,          // [수정] 카카오맵 확대 레벨 (숫자가 작을수록 확대)
   gallerySpeed: 28,     // [수정] 자동 롤링 속도(px/초), 기본 28.
   galleryLanes: 2,      // [수정] 롤링 배너 줄 수(1~2).
   toastDuration: 2700, // 복사/저장 안내 메시지 표시 시간 (ms)
@@ -165,7 +165,7 @@ setInterval(updateCountdown, UI.countdownUpdate);
 // 3. 실제 지도 및 길찾기 링크
 
 // [수정] 지도에서 검색할 예식장 이름
-const query = "파티웨딩유";
+const query = W.event.venue || W.event.mapQuery || W.event.address;
 const encodedQuery = encodeURIComponent(query);
 
 // 예식장 기본 정보
@@ -179,72 +179,141 @@ $("#venuePhone").hidden = !W.event.phone;
 setText("#venueRoom", W.event.room || "");
 $("#venueRoom").hidden = !W.event.room;
 
-// 청첩장 내부 카카오맵
-const kakaoMapContainer = $("#venueMap");
+// [수정] 네이버 지도, 카카오맵, 지도 크게 보기 모두 예식장 이름으로 연결.
+// SDK/지도 호출 실패 시에도 검색 링크는 정상적으로 열립니다.
+const kakaoSearchUrl = "https://map.kakao.com/link/search/" + encodedQuery;
+$("#naverMap").href = "https://map.naver.com/p/search/" + encodedQuery;
+$("#kakaoMap").href = kakaoSearchUrl;
+$("#kakaoMapLarge").href = kakaoSearchUrl;
 
-// 지도 크게 보기 버튼을 카카오맵으로 변경
-$("#googleMap").href =
-  "https://map.kakao.com/link/search/" +
-  encodeURIComponent(W.event.venue);
+// [기능] 실제 카카오맵: SDK를 비동기로 로딩하여 다른 청첩장 기능과 독립적으로 실행.
+// [수정] JavaScript 키는 index.html #venueMap의 data-kakao-app-key에서 변경.
+(function initVenueMap() {
+  const container = $("#venueMap");
+  const status = $("#venueMapStatus");
+  if (!container || !status) return;
+  const key = container.dataset.kakaoAppKey?.trim();
+  container.setAttribute("aria-label", W.event.venue + " 지도");
+  let completed = false;
+  let timeout = null;
 
-// 카카오맵 불러오기
-if (window.kakao?.maps) {
+  function fail(reason) {
+    if (completed) return;
+    completed = true;
+    clearTimeout(timeout);
+    console.warn("카카오맵 초기화 실패:", reason);
+    status.textContent = "지도를 불러오지 못했습니다. 아래 지도 크게 보기를 이용해 주세요.";
+    container.replaceChildren(status);
+  }
 
-  kakao.maps.load(() => {
-
-    const geocoder = new kakao.maps.services.Geocoder();
-
-    // config.js에 입력된 예식장 주소 검색
-    geocoder.addressSearch(W.event.address, (result, status) => {
-
-      if (status !== kakao.maps.services.Status.OK) {
-        kakaoMapContainer.textContent =
-          "지도를 불러오지 못했습니다.";
-        return;
-      }
-
-      const coords = new kakao.maps.LatLng(
-        Number(result[0].y),
-        Number(result[0].x)
-      );
-
-      // [수정] 지도 확대 수준
-      const map = new kakao.maps.Map(kakaoMapContainer, {
+  function showMap(result) {
+    if (completed) return;
+    const lat = Number(result?.y);
+    const lng = Number(result?.x);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      fail("장소 좌표 없음");
+      return;
+    }
+    try {
+      const maps = window.kakao.maps;
+      const coords = new maps.LatLng(lat, lng);
+      container.replaceChildren(); // SDK가 지도를 삽입할 빈 div
+      const map = new maps.Map(container, {
         center: coords,
-        level: 3
+        level: Math.min(14, Math.max(1, Number(UI.mapZoom) || 4))
       });
-
-      // 예식장 위치 마커
-      const marker = new kakao.maps.Marker({
-        map: map,
+      // [수정] 예식장 위치 마커
+      new maps.Marker({
+        map,
         position: coords,
         title: W.event.venue
       });
-
-      // [수정] 지도 드래그 및 확대 허용 여부
+      // [수정] 모바일 스크롤 방해 방지. true로 바꾸면 드래그/확대 허용.
       map.setDraggable(false);
       map.setZoomable(false);
+      // [기능] 지도의 핀과 같은 위치가 카카오맵 크게 보기에서 열립니다.
+      $("#kakaoMapLarge").href = "https://map.kakao.com/link/map/" +
+        encodeURIComponent(W.event.venue) + "," + lat + "," + lng;
+      // [기능] 화면 크기/방향 변동에도 마커가 가운데 유지됩니다.
+      window.addEventListener("resize", () => {
+        map.relayout();
+        map.setCenter(coords);
+      });
+      completed = true;
+      clearTimeout(timeout);
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-    });
+  function searchVenue() {
+    if (completed) return;
+    try {
+      const services = window.kakao.maps.services;
+      const geocoder = new services.Geocoder();
+      // [기능] 실제 도로명 주소의 좌표를 검색하여 정확한 위치 표시.
+      geocoder.addressSearch(W.event.address, (results, resultStatus) => {
+        if (completed) return;
+        if (resultStatus === services.Status.OK && results?.length) {
+          showMap(results[0]);
+          return;
+        }
+        // [기능] 주소 검색이 실패하면 예식장 이름으로 재검색.
+        // 다른 지역의 동명 장소가 잘못 표시되지 않도록 주소 일치 결과만 사용.
+        try {
+          const normalize = value => String(value || "").replace(/\s+/g, "").replace(/^경기도/, "");
+          const target = normalize(W.event.address);
+          new services.Places().keywordSearch(query, (places, placeStatus) => {
+            if (completed) return;
+            const exact = placeStatus === services.Status.OK &&
+              places?.find(place => normalize(place.road_address_name) === target ||
+                normalize(place.address_name) === target);
+            if (exact) showMap(exact);
+            else fail("예식장 주소 검색 결과 없음");
+          });
+        } catch (error) {
+          fail(error);
+        }
+      });
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-  });
+  function startSdk() {
+    if (completed) return;
+    try {
+      if (typeof window.kakao?.maps?.load !== "function") {
+        fail("SDK 로딩 실패 / JavaScript 키, 도메인, 카카오맵 ON 설정 확인");
+        return;
+      }
+      window.kakao.maps.load(searchVenue);
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-} else {
-  kakaoMapContainer.textContent =
-    "카카오맵을 불러오지 못했습니다.";
-}
-
-// 구글 지도 검색
-$("#googleMap").href =
-  "https://www.google.com/maps/search/?api=1&query=" + encodedQuery;
-
-// 네이버 지도 검색
-$("#naverMap").href =
-  "https://map.naver.com/p/search/" + encodedQuery;
-
-// 카카오맵 검색
-$("#kakaoMap").href =
-  "https://map.kakao.com/link/search/" + encodedQuery;
+  if (!key) {
+    fail("JavaScript 키 미입력");
+    return;
+  }
+  // [수정] 최대 지도 대기 시간(ms). 실패 시 큰 지도 링크는 유지합니다.
+  timeout = setTimeout(() => fail("SDK 또는 장소 검색 응답 시간 초과"), 20000);
+  if (typeof window.kakao?.maps?.load === "function") {
+    startSdk();
+    return;
+  }
+  // [기능] HTML에서 iframe 대신 div를 사용하며, 카카오맵 SDK만 동적으로 불러옵니다.
+  const sdk = document.createElement("script");
+  sdk.id = "kakaoMapSdk";
+  sdk.async = true;
+  sdk.src = "https://dapi.kakao.com/v2/maps/sdk.js?appkey=" +
+    encodeURIComponent(key) + "&libraries=services&autoload=false";
+  sdk.onload = startSdk;
+  sdk.onerror = () => fail("SDK 요청 실패 / JavaScript 키, 등록 도메인, 카카오맵 ON 설정 확인");
+  document.head.append(sdk);
+})();
 
 // 예식장 공식 교통 안내
 $("#officialDirections").href = W.event.directionsUrl;
