@@ -1,0 +1,168 @@
+/* ===============================================================
+   OUR LOVE LETTER — V2 추가 수정
+   기존 style.css / V2.css 아래에 연결하세요.
+   1) 커버 모눈 정렬  2) 혼주 표기  3) 캘린더 하트
+   =============================================================== */
+
+/* 01. [수정] 커버 이름의 격자 좌표.
+   행과 열은 1부터 시작하며, 아래 값은 사진 모눈과 정확히 일치합니다.
+   메인 사진의 크롭, 필터, 날짜 스타일은 기존 V2.css의 설정을 그대로 사용합니다. */
+.cover-title.cover-grid-aligned {
+  --cover-groom-column: 2; /* SEOKHYUN 시작 열 */
+  --cover-groom-row: 2;    /* SEOKHYUN 시작 행 */
+  --cover-amp-column: 9;   /* & 열 (사진 중앙 부근) */
+  --cover-amp-row: 4;      /* & 행 */
+  --cover-bride-column: 11; /* JIEUN 시작 열 */
+  --cover-bride-row: 5;     /* JIEUN 행 */
+}
+/* JS에서 사진 테두리 안쪽의 실제 너비를 16등분하여
+   --cover-cell을 계산합니다. 모눈과 스티커의 크기/위치에 동일하게 적용. */
+.cover-title.cover-grid-aligned .oval-frame::after {
+  background-size: var(--cover-cell) var(--cover-cell);
+}
+.cover-title.cover-grid-aligned h1 {
+  box-sizing: border-box;
+  margin: var(--cover-border-top) var(--cover-border-right) 0 var(--cover-border-left);
+  padding: 0;
+  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(16, var(--cover-cell));
+  grid-template-rows: repeat(5, var(--cover-cell));
+  grid-auto-rows: var(--cover-cell);
+  align-items: start;
+  justify-items: start;
+  font-size: calc(var(--cover-cell) * .80);
+  line-height: 1;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.cover-title.cover-grid-aligned h1 > span,
+.cover-title.cover-grid-aligned h1 > em {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: none;
+  box-shadow: none;
+  align-self: start;
+  justify-self: start;
+}
+.cover-title.cover-grid-aligned h1 > span:first-of-type {
+  grid-column: var(--cover-groom-column) / -1;
+  grid-row: var(--cover-groom-row);
+}
+.cover-title.cover-grid-aligned h1 > em {
+  grid-column: var(--cover-amp-column);
+  grid-row: var(--cover-amp-row);
+  width: var(--cover-cell);
+  height: var(--cover-cell);
+}
+.cover-title.cover-grid-aligned h1 > span:last-of-type {
+  grid-column: var(--cover-bride-column) / -1;
+  grid-row: var(--cover-bride-row);
+}
+.cover-title.cover-grid-aligned h1 > span {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  width: max-content;
+}
+.cover-title.cover-grid-aligned h1 .name-tile {
+  box-sizing: border-box;
+  flex: 0 0 var(--cover-cell);
+  width: var(--cover-cell);
+  height: var(--cover-cell);
+  margin: 0;
+  padding: 0;
+  letter-spacing: 0;
+}
+.cover-title.cover-grid-aligned h1 .name-tile:last-child { border-right: 0; }
+
+/* 02. [수정] Dear our loved ones / 부모님과 자녀 이름.
+   좁은 기기에서 두 집안 각각 한 줄씩 표시해 읽기 편하게 유지합니다.
+   부모님/관계/이름은 V2-details.js 상단 FAMILY에서 수정. */
+.intro .couple-names.family-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  justify-items: center;
+  width: 100%;
+  margin: 25px 0 0;
+  font-family: var(--sans);
+  text-align: center;
+}
+.intro .couple-names.family-names .family-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 7px;
+  row-gap: 3px;
+  max-width: 100%;
+}
+.intro .family-names .family-parents,
+.intro .family-names .family-child {
+  color: var(--zine-ink);
+  font-size: clamp(13px, 3.5vw, 15px);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.intro .family-names .family-relation {
+  font-size: clamp(12px, 3.1vw, 13px);
+  font-weight: 400;
+  color: var(--zine-muted);
+  white-space: nowrap;
+}
+
+/* 03. [수정] 달력 예식일 버튼: 기존 분홍 스티커 스타일 유지. */
+.calendar button.wedding-day {
+  /* 기존 .wedding-day의 배경, 너비, 높이는 V2.css에서 상속받습니다. */
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.calendar button.wedding-day:focus-visible {
+  outline: 2px solid var(--zine-pink-dark);
+  outline-offset: 2px;
+}
+.calendar button.wedding-day:active { transform: scale(.92); }
+.calendar button.wedding-day.is-loved {
+  box-shadow: 0 0 0 3px #d98aac80;
+}
+
+/* [수정] 하트는 별도 레이어에서만 움직이며 페이지의 폭/스크롤에 영향 없음. */
+.wedding-heart-shower {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.wedding-heart-shower .falling-heart {
+  position: absolute;
+  top: -48px;
+  left: var(--heart-left);
+  font-family: Arial, sans-serif;
+  font-size: var(--heart-size);
+  line-height: 1;
+  color: var(--heart-color);
+  opacity: 0;
+  text-shadow: 0 1px 2px #60223b30;
+  animation: wedding-heart-fall var(--heart-duration) var(--heart-delay) linear both;
+}
+@keyframes wedding-heart-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(-20deg); opacity: 0; }
+  10% { opacity: .95; }
+  85% { opacity: .85; }
+  100% { transform: translate3d(var(--heart-drift), calc(100vh + 95px), 0) rotate(var(--heart-spin)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wedding-heart-shower { display: none; }
+  .calendar button.wedding-day:active { transform: none; }
+}
