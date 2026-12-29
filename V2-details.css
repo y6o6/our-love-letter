@@ -76,27 +76,74 @@
 }
 .cover-title.cover-grid-aligned h1 .name-tile:last-child { border-right: 0; }
 
-/* 02. [수정] Dear our loved ones / 부모님과 자녀 이름.
-   좁은 기기에서 두 집안 각각 한 줄씩 표시해 읽기 편하게 유지합니다.
-   부모님/관계/이름은 V2-details.js 상단 FAMILY에서 수정. */
+/* 02. [수정] Dear our loved ones / 노트 줄 정렬 + 혼주 표기.
+   배경 줄 간격, 본문 줄 높이, 부모님 이름 행을 하나의 변수로 맞춥니다.
+   부모님/관계/이름은 V2-details.js의 FAMILY에서 수정. */
+.intro > div {
+  --note-line: 30px; /* [수정] 노트 가로선 간격 = 모든 본문 행간 */
+  --note-text-offset: 5px; /* [수정] 한글을 가로선 쪽으로 내리는 거리 */
+  --note-rule-color: #6f526511; /* [수정] 노트 가로선 색상 */
+  /* [기능] 배경선의 시작점과 카드 여백을 같은 간격으로 설정. */
+  padding: var(--note-line) clamp(12px, 3.9vw, 17px) var(--note-line);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--note-line) - 1px),
+    var(--note-rule-color) calc(var(--note-line) - 1px),
+    var(--note-rule-color) var(--note-line)
+  );
+  background-origin: padding-box;
+  background-position: 0 0;
+  background-size: auto;
+}
+
+/* [수정] 필기체 제목을 2칸에 배치. 작은 화면에서 글꼴 크기만 자연스럽게 줄입니다. */
+.intro .script-heading {
+  font-size: clamp(28px, 10vw, 39px);
+  line-height: calc(var(--note-line) * 2);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/* [수정] 초대 인사말. config.js의 greeting에 있는 빈 줄도 노트 한 칸을 사용합니다. */
+.intro .invite-copy {
+  margin: 0;
+  padding: 0;
+  position: relative;
+  top: var(--note-text-offset);
+  font-family: var(--sans);
+  font-size: clamp(12px, 3.6vw, 14px);
+  line-height: var(--note-line);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* [수정] 혼주 성함과 신랑·신부 이름. 각 행의 높이를 노트 한 칸으로 맞춥니다. */
 .intro .couple-names.family-names {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
+  gap: 0;
   justify-items: center;
   width: 100%;
-  margin: 25px 0 0;
+  margin: var(--note-line) 0 0;
+  padding: 0;
+  position: relative;
+  top: var(--note-text-offset);
   font-family: var(--sans);
+  line-height: var(--note-line);
   text-align: center;
 }
 .intro .couple-names.family-names .family-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
   column-gap: 7px;
-  row-gap: 3px;
+  row-gap: 0;
+  min-width: 0;
+  min-height: var(--note-line);
   max-width: 100%;
+  line-height: var(--note-line);
 }
 .intro .family-names .family-parents,
 .intro .family-names .family-child {
@@ -104,12 +151,15 @@
   font-size: clamp(13px, 3.5vw, 15px);
   font-weight: 600;
   letter-spacing: 0;
+  line-height: var(--note-line);
+  overflow-wrap: anywhere;
 }
 .intro .family-names .family-relation {
   font-size: clamp(12px, 3.1vw, 13px);
   font-weight: 400;
   color: var(--zine-muted);
   white-space: nowrap;
+  line-height: var(--note-line);
 }
 
 /* 03. [수정] 달력 예식일 버튼: 기존 분홍 스티커 스타일 유지. */
