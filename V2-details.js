@@ -120,7 +120,7 @@
     if (highlightTimer) clearTimeout(highlightTimer);
     button.classList.add("is-loved");
     highlightTimer = setTimeout(() => button.classList.remove("is-loved"), 450);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.WEDDING_MOTION?.reduced ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     // 누른 예식일 버튼의 실제 화면상 중앙을 발사점으로 사용.
     const rect = button.getBoundingClientRect();

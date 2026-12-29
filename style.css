@@ -1154,7 +1154,7 @@ html:not(.aos-ready) [data-aos] {
     pointer-events: auto !important;
 }
 @media(prefers-reduced-motion: reduce) {
-    [data-aos] {
+    html:not(.force-desktop-motion) [data-aos] {
         opacity: 1 !important;
         transform: none !important;
         transition: none !important;
@@ -1285,12 +1285,20 @@ body.entrance-active { overflow: hidden; }
 .entrance.is-opening .entrance-door-right { transform: rotateY(103deg) translateX(2%); }
 .entrance.is-opening .entrance-caption { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-    .entrance { display: none !important; }
+    html:not(.force-desktop-motion) .entrance { display: none !important; }
 }
-/* [기능] 좌우 스와이프만 사진 넘기기로 사용하고 세로 스크롤·핀치 줌은 허용. */
-.gallery-grid, #fullPhoto { touch-action: pan-y pinch-zoom; }
-.gallery-item img, #fullPhoto { user-select: none; -webkit-user-drag: none; }
-.gallery-item { -webkit-touch-callout: none; }
+/* [수정] 사진 영역 확대 방지: 한 손가락 세로 스크롤은 그대로 유지합니다.
+   메인/중간/마지막 이미지 및 갤러리에 적용. 지도나 일반 본문 확대는 차단하지 않습니다. */
+[data-photo], .photo-slot, [data-photo] img, .photo-slot img,
+.gallery-grid, .gallery-item, .gallery-item img, .lightbox, #fullPhoto {
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+}
+[data-photo] img, .photo-slot img, .gallery-item img, #fullPhoto {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+}
 /* [기능] 연결용 페이지 상태 문구를 시각적으로 숨겨도 스크린리더는 읽을 수 있습니다. */
 .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px!important; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 /* [수정] Google Forms 방명록의 연결 버튼과 삽입 폼 크기 */

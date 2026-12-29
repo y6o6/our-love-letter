@@ -1075,8 +1075,8 @@ summary span {
 }
 @media (prefers-reduced-motion: reduce) {
     /* 실제 롤링 정지는 script.js에서 제어합니다. 기존 AOS 감소 설정도 유지. */
-    .rolling-card,
-    .rolling-controls button {
+    html:not(.force-desktop-motion) .rolling-card,
+    html:not(.force-desktop-motion) .rolling-controls button {
         transition: none;
     }
 }

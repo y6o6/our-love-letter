@@ -59,6 +59,7 @@ function applyPhoto(frame, photo) {
   frame.classList.toggle("is-empty", !src);
   img.hidden = !src;
   img.alt = photo?.alt || "";
+  img.draggable = false; // 모든 웨딩 사진의 브라우저 기본 드래그 제한.
   if (photo?.position) img.style.objectPosition = photo.position;
   if (!src) { img.removeAttribute("src"); return; }
   img.addEventListener("error", () => {
@@ -384,8 +385,10 @@ const lightbox = $("#lightbox");
 const availablePhotos = (Array.isArray(W.gallery) ? W.gallery : []).filter(photo => photo?.src);
 let selected = 0, lastGalleryButton = null;
 const lanes = [];
-const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-let userPaused = motionPreference.matches;
+// 입장 효과와 동일한 PC/모바일 동작 감소 기준을 사용합니다.
+const isMotionReduced = () => window.WEDDING_MOTION?.reduced ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
+let userPaused = isMotionReduced();
+let pausedByPreference = userPaused;
 let hovered = false, keyboardFocused = false, galleryVisible = false;
 let manualUntil = 0, animationTime = null;
 const speed = Math.min(120, Math.max(8, Number(UI.gallerySpeed) || 30));
@@ -539,7 +542,11 @@ function updateRollingPauseButton() {
   galleryPause.setAttribute("aria-label", label);
   galleryPause.setAttribute("title", label);
 }
-galleryPause.addEventListener("click", () => { userPaused = !userPaused; updateRollingPauseButton(); });
+galleryPause.addEventListener("click", () => {
+  pausedByPreference = false;
+  userPaused = !userPaused;
+  updateRollingPauseButton();
+});
 updateRollingPauseButton();
 if (availablePhotos.length < 2) galleryPagination.hidden = true;
 
@@ -563,8 +570,15 @@ if ("IntersectionObserver" in window) {
   const observer = new IntersectionObserver(([entry]) => { galleryVisible = entry.isIntersecting; }, { threshold: 0.01 });
   observer.observe(galleryGrid);
 } else galleryVisible = true;
-motionPreference.addEventListener?.("change", event => {
-  if (event.matches) { userPaused = true; updateRollingPauseButton(); }
+window.addEventListener("weddingmotionchange", () => {
+  if (isMotionReduced() && !userPaused) {
+    userPaused = true;
+    pausedByPreference = true;
+  } else if (!isMotionReduced() && pausedByPreference) {
+    userPaused = false;
+    pausedByPreference = false;
+  }
+  updateRollingPauseButton();
 });
 window.addEventListener("resize", () => lanes.forEach(measureRollingLane), {passive:true});
 
@@ -649,38 +663,48 @@ attachSwipe($("#fullPhoto"), direction => {
   if (availablePhotos.length > 1) showPhoto(selected + direction);
 });
 
-// [기능] 갤러리 안의 두 손가락 확대 및 트랙패드 핀치 줌을 제한합니다.
-// CSS touch-action과 함께 사용하며, 갤러리 밖의 일반 확대는 허용합니다.
-// 웹 브라우저 메뉴 확대·화면 캡처·원본 이미지 저장까지 완전히 막을 수는 없습니다.
-function restrictGalleryZoom(surface) {
-  const preventPinch = event => {
-    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
-  };
-  surface.addEventListener("touchstart", preventPinch, { passive: false });
-  surface.addEventListener("touchmove", preventPinch, { passive: false });
-  surface.addEventListener("wheel", event => {
-    if (event.ctrlKey && event.cancelable) event.preventDefault();
-  }, { passive: false });
-  surface.addEventListener("dblclick", event => {
-    if (event.cancelable) event.preventDefault();
-  });
+// [기능] 사진 확대 제한 — 메인, 중간, 마지막 및 추후 추가되는 photo-slot,
+// 갤러리와 큰 사진 팝업에 모두 적용합니다. 사진 영역에서만 제한하므로
+// 지도 확대, 일반 텍스트 확대, 세로 스크롤, 갤러리 클릭/스와이프는 유지합니다.
+// 브라우저 자체 확대 메뉴, 화면 캡처, 원본 파일 저장을 완전히 막을 수는 없습니다.
+const protectedPhotoSelector = "[data-photo], .photo-slot, #galleryGrid, #lightbox";
+const onPhoto = target => lightbox.open || !!(target?.closest?.(protectedPhotoSelector));
+const prevent = event => { if (event.cancelable) event.preventDefault(); };
+
+function preventPhotoPinch(event) {
+  // 두 손가락 중 하나라도 사진에서 시작했다면 확대 제한.
+  if (event.touches.length > 1 && (
+    onPhoto(event.target) || Array.from(event.touches).some(touch => onPhoto(touch.target))
+  )) prevent(event);
 }
-restrictGalleryZoom(galleryGrid);
-restrictGalleryZoom(lightbox);
-// [기능] iOS Safari의 별도 확대 제스처 이벤트 대응.
-// 이벤트가 갤러리에서 시작되었거나 확대 팝업이 열린 경우에만 차단합니다.
-let galleryPinchActive = false;
+// 동적 사진에도 적용되도록 문서에서 이벤트를 확인합니다.
+document.addEventListener("touchstart", preventPhotoPinch, { passive: false, capture: true });
+document.addEventListener("touchmove", preventPhotoPinch, { passive: false, capture: true });
+document.addEventListener("wheel", event => {
+  if (event.ctrlKey && onPhoto(event.target)) prevent(event);
+}, { passive: false, capture: true });
+document.addEventListener("dblclick", event => {
+  if (onPhoto(event.target)) prevent(event);
+}, true);
+// iOS 길게 누르기/PC 우클릭 및 이미지 끌기 제한. 다른 영역은 영향을 받지 않습니다.
+for (const type of ["contextmenu", "dragstart"]) {
+  document.addEventListener(type, event => {
+    if (onPhoto(event.target)) prevent(event);
+  }, true);
+}
+// iOS Safari 전용 핀치 제스처 대응.
+let photoPinchActive = false;
 document.addEventListener("gesturestart", event => {
-  galleryPinchActive = lightbox.open || galleryGrid.contains(event.target);
-  if (galleryPinchActive && event.cancelable) event.preventDefault();
-}, { passive: false });
+  photoPinchActive = onPhoto(event.target);
+  if (photoPinchActive) prevent(event);
+}, { passive: false, capture: true });
 document.addEventListener("gesturechange", event => {
-  if ((galleryPinchActive || lightbox.open) && event.cancelable) event.preventDefault();
-}, { passive: false });
+  if (photoPinchActive || onPhoto(event.target)) prevent(event);
+}, { passive: false, capture: true });
 document.addEventListener("gestureend", event => {
-  if (galleryPinchActive && event.cancelable) event.preventDefault();
-  galleryPinchActive = false;
-}, { passive: false });
+  if (photoPinchActive || onPhoto(event.target)) prevent(event);
+  photoPinchActive = false;
+}, { passive: false, capture: true });
 
 // 7. 신랑/신부 계좌 정보 및 복사 버튼
 // 계좌 배열은 config.js에서 편집. [수정] 아래에서 복사 버튼과 계좌 없는 경우 문구 변경 가능.
@@ -827,12 +851,20 @@ $("#copyLink").addEventListener("click", () => {
 // [수정] 전역 애니메이션 옵션은 맨 위 AOS_SETTINGS에서 변경할 수 있습니다.
 // [기능] 외부 CDN 오류 또는 동작 감소 설정 시 모든 내용을 정상적으로 표시합니다.
 function initializeAOS() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !window.AOS) return;
+  // AOS 자체는 PC/모바일 모두 초기화합니다. 동작 감소 시에는 CSS가
+  // 내용을 즉시 표시하며, 설정을 다시 켜도 정상적으로 스크롤 효과가 작동합니다.
+  if (!window.AOS) return;
   try {
-    window.AOS.init(AOS_SETTINGS);
+    window.AOS.init({ ...AOS_SETTINGS, disable: false });
     document.documentElement.classList.add("aos-ready");
     // [기능] 계좌 펼침/접힘으로 페이지 높이가 달라지면 AOS의 스크롤 기준을 갱신합니다.
     $$("details").forEach(details => details.addEventListener("toggle", () => window.AOS.refresh()));
+    // PC의 큰 뷰포트에서도 이미지/폰트 로딩 이후 실제 스크롤 위치를 반영합니다.
+    const refreshAOS = () => window.AOS?.refresh?.();
+    window.addEventListener("load", refreshAOS, { once: true });
+    window.addEventListener("pageshow", refreshAOS);
+    window.addEventListener("weddingmotionchange", refreshAOS);
+    document.fonts?.ready?.then(refreshAOS);
   } catch (error) {
     console.warn("AOS 로드 실패: 애니메이션 없이 내용을 표시합니다.", error);
   }

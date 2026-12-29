@@ -1,7 +1,7 @@
 "use strict";
 /* =====================================================================
    OUR LOVE LETTER — V2 화면 전체를 덮는 하트 입장 + 계속 흩날리는 꽃가루
-   [사용] 기존 entrance.js만 이 파일로 교체하세요. HTML / CSS 변경 불필요.
+   [사용] PC 애니메이션 공통 설정은 아래 MOTION에서 변경하세요.
    [수정] 하트의 재생 여부/반복/시간: config.js entrance 설정.
    [수정] 하트/꽃가루의 개수, 크기, 색, 속도: 아래 HEARTS / POLLEN.
    17일 버튼의 별도 하트 효과(V2-details.js)는 수정하지 않습니다.
@@ -10,7 +10,32 @@
   const settings = window.WEDDING?.entrance || {};
   const oldDoor = document.getElementById("entrance");
   if (oldDoor) oldDoor.hidden = true; // 이전 문 연출은 표시하지 않습니다.
+  // [수정] PC(마우스/트랙패드 사용 환경) 애니메이션 공통 설정.
+  // false로 바꾸면 PC에서도 운영체제의 동작 줄이기 설정을 따릅니다.
+  // 모바일에서는 기존과 같이 운영체제의 동작 줄이기 설정을 존중합니다.
+  const MOTION = {
+    forceDesktop: true,
+    replayWelcomeOnDesktop: true, // false: config.js의 oncePerSession 설정을 PC에도 적용.
+  };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const desktop = matchMedia("(any-hover: hover) and (any-pointer: fine)");
+  const motion = {
+    get desktop() { return desktop.matches; },
+    get reduced() { return reduced.matches && !(MOTION.forceDesktop && desktop.matches); },
+  };
+  function syncMotion() {
+    document.documentElement.classList.toggle("force-desktop-motion", MOTION.forceDesktop && desktop.matches);
+  }
+  function motionChanged() {
+    syncMotion();
+    window.dispatchEvent(new Event("weddingmotionchange"));
+  }
+  syncMotion();
+  window.WEDDING_MOTION = motion;
+  for (const media of [reduced, desktop]) {
+    if (media.addEventListener) media.addEventListener("change", motionChanged);
+    else media.addListener?.(motionChanged);
+  }
 
   // [수정] 화면을 가득 덮을 정도로 커지는 하트 입장 효과.
   const HEARTS = {
@@ -37,7 +62,7 @@
     petalRatio: .30 // 꽃잎 형태의 비율. 나머지는 작은 둥근 꽃가루.
   };
 
-  if (reduced.matches) return; // OS의 동작 감소 설정 준수.
+  // 동작 감소 여부는 각 효과가 재생될 때 확인합니다.
   const random = (min, max) => min + Math.random() * (max - min);
   const pick = items => items[Math.floor(Math.random() * items.length)];
   const countBetween = (n, max, fallback) => Math.max(1, Math.min(max, Math.floor(Number(n)) || fallback));
@@ -75,6 +100,10 @@
     }
     .wedding-pollen-layer {
       z-index: 25;
+      /* [수정] 넓은 PC에서는 꽃가루가 청첩장 주변에 모여 잘 보이게 합니다.
+         입장 하트는 기존처럼 화면 전체를 덮습니다. */
+      width: min(100%, var(--page-width, 460px));
+      margin-inline: auto;
       transition: opacity .22s ease;
     }
     /* [수정] 글꼴에 의존하지 않는 CSS 하트. 모든 기기에서 같은 모양을 유지합니다. */
@@ -174,7 +203,8 @@
       animation-play-state: paused;
     }
     @media (prefers-reduced-motion: reduce) {
-      .wedding-welcome-layer, .wedding-pollen-layer { display: none !important; }
+      html:not(.force-desktop-motion) .wedding-welcome-layer,
+      html:not(.force-desktop-motion) .wedding-pollen-layer { display: none !important; }
     }
   `;
   document.head.append(style);
@@ -197,13 +227,13 @@
   function updatePollenState() {
     const active = document.activeElement;
     const typing = !!active?.matches?.(inputSelector);
-    pollenLayer?.classList.toggle("is-muted", !!document.hidden || typing || reduced.matches);
+    pollenLayer?.classList.toggle("is-muted", !!document.hidden || typing || motion.reduced);
   }
 
   // [기능] 작은 꽃잎을 화면 전체에 넓게 분산하여 스크롤 중에도 자연스럽게 유지.
   // CSS만 계속 움직이며 JS가 매 프레임 실행되거나 요소가 계속 쌓이지 않습니다.
   function startPollen() {
-    if (!POLLEN.enabled || pollenLayer || reduced.matches) return;
+    if (!POLLEN.enabled || pollenLayer || motion.reduced) return;
     pollenLayer = newLayer("wedding-pollen-layer");
     const n = countBetween(POLLEN.count, 28, 11);
     for (let i = 0; i < n; i++) {
@@ -323,16 +353,17 @@
     if (document.hidden) finishWelcome();
     updatePollenState();
   });
-  reduced.addEventListener?.("change", event => {
-    if (event.matches) finishWelcome();
+  window.addEventListener("weddingmotionchange", () => {
+    if (motion.reduced) finishWelcome();
     else startPollen();
     updatePollenState();
   });
 
-  let showWelcome = settings.enabled !== false && !location.hash && (window.scrollY || 0) <= 40;
+  let showWelcome = settings.enabled !== false && !motion.reduced && !location.hash && (window.scrollY || 0) <= 40;
+  const once = settings.oncePerSession && !(motion.desktop && MOTION.replayWelcomeOnDesktop);
   try {
-    if (settings.oncePerSession && sessionStorage.getItem(sessionKey)) showWelcome = false;
-    if (showWelcome && settings.oncePerSession) sessionStorage.setItem(sessionKey, "1");
+    if (once && sessionStorage.getItem(sessionKey)) showWelcome = false;
+    if (showWelcome && once) sessionStorage.setItem(sessionKey, "1");
   } catch (_) { /* 저장소 접근이 제한된 경우에도 동작. */ }
   if (showWelcome) startWelcome();
   else startPollen(); // 재방문/새로고침 시에도 꽃가루는 계속 유지.
