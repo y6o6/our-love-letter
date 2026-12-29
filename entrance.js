@@ -1,6 +1,6 @@
 "use strict";
 /* =====================================================================
-   OUR LOVE LETTER — V2 화면 전체 하트 입장 + 계속 흩날리는 꽃가루
+   OUR LOVE LETTER — V2 화면 전체를 덮는 하트 입장 + 계속 흩날리는 꽃가루
    [사용] 기존 entrance.js만 이 파일로 교체하세요. HTML / CSS 변경 불필요.
    [수정] 하트의 재생 여부/반복/시간: config.js entrance 설정.
    [수정] 하트/꽃가루의 개수, 크기, 색, 속도: 아래 HEARTS / POLLEN.
@@ -12,14 +12,16 @@
   if (oldDoor) oldDoor.hidden = true; // 이전 문 연출은 표시하지 않습니다.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // [수정] 처음 접속할 때 화면 전체에서 나타났다 사라지는 하트.
+  // [수정] 화면을 가득 덮을 정도로 커지는 하트 입장 효과.
   const HEARTS = {
-    count: 24, // 화면 전체에 분산되는 하트 수
-    minSize: 16, maxSize: 65, // 하트 크기(px)
-    minOpacity: .35, maxOpacity: .76, // 0~1, 높을수록 진함
-    colors: ["#cf7d9f", "#e9b6c9", "#ab527c", "#f2c8d8", "#d990ad"],
-    outlineRatio: .25, // 윤곽 하트(♡) 비율, 나머지는 채운 하트(♥)
-    minDrift: -17, maxDrift: 17, // 나타나며 살짝 옆으로 움직이는 범위
+    density: 1.15, // 하트 밀도: 1.0~1.4 추천. 높을수록 촘촘합니다.
+    minSize: 1.65, maxSize: 2.5, // 화면의 분할 칸 크기 기준 하트 크기 배율
+    extraCount: 14, // 크기가 작은 추가 하트 수
+    minOpacity: .94, maxOpacity: 1, // 시작 연출은 거의 불투명하게 표시
+    colors: ["#c65c8d", "#e69db8", "#b74679", "#f5ccdc", "#d879a0", "#f0b6cd", "#a93e70"],
+    backdrop: "#edb3cb", // 하트 사이 빈틈을 채워 화면 전체를 가리는 배경
+    timeScale: 1.4, // config.js의 전체 입장 시간에 곱하는 배율
+    minDuration: 2400, maxDuration: 4500, // 전체 입장 시간 제한(ms)
   };
 
   // [수정] 청첩장 페이지를 보는 동안 계속 흩날리는 작은 꽃잎/꽃가루.
@@ -51,28 +53,92 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    .wedding-welcome-layer { z-index: 850; }
+    .wedding-welcome-layer {
+      z-index: 850;
+      isolation: isolate;
+    }
+    /* [수정] 하트가 자라면서 배경이 함께 채워지고, 사라질 때 다시 투명해집니다. */
+    .wedding-welcome-layer::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--welcome-backdrop);
+      animation: wedding-welcome-cover var(--welcome-duration) linear both;
+      will-change: opacity;
+    }
+    @keyframes wedding-welcome-cover {
+      0%, 15% { opacity: 0; }
+      30% { opacity: .45; }
+      42%, 61% { opacity: 1; }
+      90%, 100% { opacity: 0; }
+    }
     .wedding-pollen-layer {
       z-index: 25;
       transition: opacity .22s ease;
     }
+    /* [수정] 글꼴에 의존하지 않는 CSS 하트. 모든 기기에서 같은 모양을 유지합니다. */
     .wedding-welcome-layer .welcome-heart {
       position: absolute;
       top: var(--heart-y);
       left: var(--heart-x);
-      font: 400 var(--heart-size)/1 Arial, sans-serif;
+      width: var(--heart-size);
+      height: var(--heart-size);
       color: var(--heart-color);
       opacity: 0;
       transform-origin: center;
       animation: wedding-welcome-heart var(--heart-time) var(--heart-delay)
-        cubic-bezier(.22,.65,.35,1) both;
+        cubic-bezier(.2,.67,.32,1) both;
       will-change: transform, opacity;
     }
+    .wedding-welcome-layer .welcome-heart::before,
+    .wedding-welcome-layer .welcome-heart::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 50%;
+      height: 80%;
+      border-radius: 50% 50% 0 0;
+      background: currentColor;
+    }
+    .wedding-welcome-layer .welcome-heart::before {
+      left: 50%;
+      transform: rotate(-45deg);
+      transform-origin: 0 100%;
+    }
+    .wedding-welcome-layer .welcome-heart::after {
+      left: 0;
+      transform: rotate(45deg);
+      transform-origin: 100% 100%;
+    }
+    /* [수정] 커지면서 화면 가득 채우기 → 잠시 유지 → 서로 다른 방향으로 흩어지기. */
     @keyframes wedding-welcome-heart {
-      0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(.25) rotate(var(--heart-tilt)); }
-      27% { opacity: var(--heart-opacity); transform: translate3d(-50%, -54%, 0) scale(1.05) rotate(var(--heart-tilt)); }
-      61% { opacity: calc(var(--heart-opacity) * .9); transform: translate3d(-50%, -64%, 0) scale(1) rotate(var(--heart-tilt)); }
-      100% { opacity: 0; transform: translate3d(calc(-50% + var(--heart-drift)), calc(-50% - 22px), 0) scale(.8) rotate(var(--heart-tilt)); }
+      0% {
+        opacity: 0;
+        transform: translate3d(-50%, -50%, 0) scale(.03) rotate(var(--heart-tilt));
+      }
+      20% {
+        opacity: var(--heart-opacity);
+        transform: translate3d(-50%, -50%, 0) scale(.68) rotate(var(--heart-tilt));
+      }
+      40% {
+        opacity: var(--heart-opacity);
+        transform: translate3d(-50%, -50%, 0) scale(1.08) rotate(var(--heart-tilt));
+      }
+      62% {
+        opacity: var(--heart-opacity);
+        transform: translate3d(-50%, -50%, 0) scale(1) rotate(var(--heart-tilt));
+      }
+      80% {
+        opacity: .72;
+        transform: translate3d(calc(-50% + var(--heart-mid-x)), calc(-50% + var(--heart-mid-y)), 0)
+          scale(.72) rotate(var(--heart-end-tilt));
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(calc(-50% + var(--heart-dx)), calc(-50% + var(--heart-dy)), 0)
+          scale(.12) rotate(var(--heart-end-tilt));
+      }
     }
     .wedding-pollen-layer .wedding-pollen {
       position: absolute;
@@ -116,7 +182,7 @@
   let heartLayer = null;
   let pollenLayer = null;
   let heartTimer = null;
-  const sessionKey = "wedding-heart-welcome-seokhyun-jieun-2027";
+  const sessionKey = "wedding-heart-cover-seokhyun-jieun-2027";
   const inputSelector = "textarea, input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), [contenteditable=true]";
 
   function newLayer(className) {
@@ -178,38 +244,68 @@
   function onScroll() { if ((window.scrollY || 0) > 40) finishWelcome(); }
   function onEscape(e) { if (e.key === "Escape") finishWelcome(); }
   function startWelcome() {
-    const total = Math.max(1100, Math.min(3500,
-      (Number(settings.holdMs ?? 450) || 0) + (Number(settings.durationMs ?? 1450) || 1450)
+    const total = Math.max(HEARTS.minDuration, Math.min(HEARTS.maxDuration,
+      ((Number(settings.holdMs ?? 450) || 0) +
+        (Number(settings.durationMs ?? 1450) || 1450)) * HEARTS.timeScale
     ));
-    const n = countBetween(HEARTS.count, 48, 24);
-    const cols = (window.innerWidth || 390) > (window.innerHeight || 844) ? 6 : 4;
-    const rows = Math.ceil(n / cols);
-    // 각 영역을 조금씩 랜덤 배치해 중앙에 몰리지 않고 화면 전역에서 등장.
-    const positions = Array.from({ length: n }, (_, i) => ({
-      x: 5 + ((i % cols + random(.08,.92)) / cols) * 90,
-      y: 5 + ((Math.floor(i / cols) + random(.08,.92)) / rows) * 90,
+    // [기능] 작은 화면/큰 화면 모두에서 같은 밀도로 화면을 덮도록 크기와 개수를 계산.
+    const width = window.innerWidth || 390;
+    const height = window.innerHeight || 844;
+    const cell = Math.max(74, Math.min(184, Math.min(width, height) * .25)) /
+      Math.max(.7, Math.min(1.5, HEARTS.density));
+    let cols = Math.ceil(width / cell);
+    let rows = Math.ceil(height / cell);
+    // 너무 큰 화면에서는 요소 수를 제한하고 하트 크기를 더 키웁니다.
+    if (cols * rows > 100) {
+      const ratio = Math.sqrt(cols * rows / 100);
+      cols = Math.max(1, Math.floor(cols / ratio));
+      rows = Math.max(1, Math.floor(rows / ratio));
+    }
+    const tileSize = Math.max(width / cols, height / rows);
+    const positions = Array.from({ length: cols * rows }, (_, i) => ({
+      x: ((i % cols + random(.28, .72)) / cols) * 100,
+      y: ((Math.floor(i / cols) + random(.28, .72)) / rows) * 100,
+      size: tileSize * random(HEARTS.minSize, HEARTS.maxSize)
     }));
+    // 섞어서 규칙적인 격자무늬 대신 무작위 순서로 등장하게 합니다.
     for (let i = positions.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [positions[i], positions[j]] = [positions[j], positions[i]];
     }
+    const extra = Math.max(0, Math.min(28, Math.floor(Number(HEARTS.extraCount) || 0)));
+    for (let i = 0; i < extra; i++) {
+      positions.push({ x: random(2, 98), y: random(2, 98), size: tileSize * random(.48, 1.25) });
+    }
     heartLayer = newLayer("wedding-welcome-layer");
-    positions.forEach(({x,y}, i) => {
+    setVars(heartLayer, {
+      "--welcome-duration": total + "ms",
+      "--welcome-backdrop": HEARTS.backdrop
+    });
+    positions.forEach(({x, y, size}, i) => {
       const heart = document.createElement("span");
       heart.className = "welcome-heart";
-      heart.textContent = Math.random() < HEARTS.outlineRatio ? "♡" : "♥";
-      const delay = i === 0 ? 0 : random(0, total * .40);
-      const duration = Math.min(total - delay, random(total * .52, total * .81));
+      const delay = i === 0 ? 0 : random(0, total * .19);
+      const duration = total - delay - random(0, total * .065);
+      // [수정] 흩어지는 각도, 거리 및 회전은 하트마다 무작위입니다.
+      const angle = random(0, Math.PI * 2);
+      const distance = random(tileSize * .8, tileSize * 2.3);
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance;
+      const tilt = random(-32, 32);
       setVars(heart, {
         "--heart-x": x + "%",
         "--heart-y": y + "%",
-        "--heart-size": random(HEARTS.minSize, HEARTS.maxSize) + "px",
+        "--heart-size": size + "px",
         "--heart-color": pick(HEARTS.colors),
         "--heart-opacity": random(HEARTS.minOpacity, HEARTS.maxOpacity),
         "--heart-delay": delay + "ms",
         "--heart-time": duration + "ms",
-        "--heart-tilt": random(-20, 20) + "deg",
-        "--heart-drift": random(HEARTS.minDrift, HEARTS.maxDrift) + "px"
+        "--heart-tilt": tilt + "deg",
+        "--heart-end-tilt": (tilt + random(-85, 85)) + "deg",
+        "--heart-mid-x": dx * .36 + "px",
+        "--heart-mid-y": dy * .36 + "px",
+        "--heart-dx": dx + "px",
+        "--heart-dy": dy + "px"
       });
       heartLayer.append(heart);
     });
