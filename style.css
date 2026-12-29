@@ -741,7 +741,7 @@ img {
     margin: 25px 0 11px;
     text-align: right;
 }
-.map-panel iframe {
+.map-panel #venueMap {
     height: 248px;
     width: 100%;
     display: block;
@@ -1177,7 +1177,7 @@ html:not(.aos-ready) [data-aos] {
     .shuttle-hours strong {
         font-size: 24px;
     }
-    .map-panel iframe {
+    .map-panel #venueMap {
         height: 220px;
     }
 }

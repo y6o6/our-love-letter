@@ -179,11 +179,60 @@ $("#venuePhone").hidden = !W.event.phone;
 setText("#venueRoom", W.event.room || "");
 $("#venueRoom").hidden = !W.event.room;
 
-// 청첩장 내부 구글 지도
-$("#venueMap").title = W.event.venue + " 지도";
-$("#venueMap").src =
-  "https://maps.google.com/maps?hl=ko&q=" +
-  encodedQuery + "&z=" + UI.mapZoom + "&output=embed";
+// 청첩장 내부 카카오맵
+const kakaoMapContainer = $("#venueMap");
+
+// 지도 크게 보기 버튼을 카카오맵으로 변경
+$("#googleMap").href =
+  "https://map.kakao.com/link/search/" +
+  encodeURIComponent(W.event.venue);
+
+// 카카오맵 불러오기
+if (window.kakao?.maps) {
+
+  kakao.maps.load(() => {
+
+    const geocoder = new kakao.maps.services.Geocoder();
+
+    // config.js에 입력된 예식장 주소 검색
+    geocoder.addressSearch(W.event.address, (result, status) => {
+
+      if (status !== kakao.maps.services.Status.OK) {
+        kakaoMapContainer.textContent =
+          "지도를 불러오지 못했습니다.";
+        return;
+      }
+
+      const coords = new kakao.maps.LatLng(
+        Number(result[0].y),
+        Number(result[0].x)
+      );
+
+      // [수정] 지도 확대 수준
+      const map = new kakao.maps.Map(kakaoMapContainer, {
+        center: coords,
+        level: 3
+      });
+
+      // 예식장 위치 마커
+      const marker = new kakao.maps.Marker({
+        map: map,
+        position: coords,
+        title: W.event.venue
+      });
+
+      // [수정] 지도 드래그 및 확대 허용 여부
+      map.setDraggable(false);
+      map.setZoomable(false);
+
+    });
+
+  });
+
+} else {
+  kakaoMapContainer.textContent =
+    "카카오맵을 불러오지 못했습니다.";
+}
 
 // 구글 지도 검색
 $("#googleMap").href =

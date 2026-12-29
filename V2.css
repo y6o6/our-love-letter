@@ -800,7 +800,7 @@ body {
 .venue-phone {
     color: var(--zine-pink-dark);
 }
-.map-panel iframe {
+.map-panel #venueMap {
     border: 1px solid var(--zine-ink);
     border-radius: 0;
     box-shadow: 4px 4px 0 var(--zine-pink);
