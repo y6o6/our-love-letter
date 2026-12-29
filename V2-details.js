@@ -14,13 +14,17 @@
     { parents: "송명선 · 박은영", relation: "의 장녀", child: "지은" }
   ];
 
-  // [수정] 하트 이펙트. 한 번에 너무 많은 요소가 생성되지 않도록 60개 이내로 제한.
+  // [수정] 하트 이펙트. 예식일 버튼 중앙에서 발사되고 중력처럼 아래로 떨어집니다.
   const HEARTS = {
-    count: 32,
+    count: 12,  // 버튼을 한 번 누를 때 나오는 하트 수
     colors: ["#d67fa5", "#b34b79", "#efb4cc", "#e88fb0", "#9f3966"],
-    minSize: 12, maxSize: 27,
-    minDuration: 1600, maxDuration: 2900,
-    maxDelay: 750
+    minSize: 10, maxSize: 21,        // 하트 크기(px)
+    minDuration: 1050, maxDuration: 1450, // 한 하트의 재생 시간(ms)
+    maxDelay: 90,                   // 발사 타이밍의 랜덤 지연(ms)
+    minAngle: -175, maxAngle: -5,    // 왼쪽~오른쪽의 랜덤 발사 각도(도). -90은 위쪽
+    minSpeed: 95, maxSpeed: 185,     // 초기 발사 속도(px/s), 커질수록 멀리 퍼짐
+    minGravity: 460, maxGravity: 680,// 아래쪽으로 떨어지는 가속도(px/s²)
+    maxActive: 240                  // 과도한 연타 시 모바일 성능 보호용 최대 활성 하트 수
   };
 
   // [기능] 모바일과 PC 모두 사진의 안쪽 너비를 정확히 16칸으로 나눕니다.
@@ -84,44 +88,85 @@
     container.replaceChildren(...lines);
   }
 
+  // [기능] 각 하트를 개별 관리합니다. 연속 클릭해도 이전 하트의 재생은 유지됩니다.
   let shower = null;
-  let cleanup = null;
+  let highlightTimer = null;
+  const particles = new Set();
   const randomBetween = (min, max) => min + Math.random() * (max - min);
 
-  function playHearts(button) {
-    // 연속으로 누르면 이전 하트는 즉시 제거하고 새로 재생합니다.
-    if (cleanup) clearTimeout(cleanup);
-    shower?.remove();
-    shower = null;
-    button.classList.add("is-loved");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      cleanup = setTimeout(() => button.classList.remove("is-loved"), 1000);
-      return;
+  function getHeartLayer() {
+    if (!shower) {
+      shower = document.createElement("div");
+      shower.className = "wedding-heart-shower";
+      shower.setAttribute("aria-hidden", "true");
+      document.body.append(shower);
     }
-    const layer = document.createElement("div");
-    layer.className = "wedding-heart-shower";
-    layer.setAttribute("aria-hidden", "true");
-    const count = Math.max(1, Math.min(60, Math.floor(HEARTS.count) || 32));
+    return shower;
+  }
+
+  function removeHeart(particle) {
+    // animationend와 안전 타이머가 모두 실행되더라도 한 번만 제거.
+    if (!particles.delete(particle)) return;
+    clearTimeout(particle.timer);
+    particle.element.remove();
+    if (particles.size === 0 && shower) {
+      shower.remove();
+      shower = null;
+    }
+  }
+
+  function playHearts(button) {
+    // [기능] 버튼 강조만 갱신하고, 앞서 발사된 하트들은 지우지 않습니다.
+    if (highlightTimer) clearTimeout(highlightTimer);
+    button.classList.add("is-loved");
+    highlightTimer = setTimeout(() => button.classList.remove("is-loved"), 450);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // 누른 예식일 버튼의 실제 화면상 중앙을 발사점으로 사용.
+    const rect = button.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    const count = Math.max(1, Math.min(60, Math.floor(HEARTS.count) || 12));
+    const maxActive = Math.max(count, Math.floor(HEARTS.maxActive) || 240);
+
     for (let i = 0; i < count; i++) {
+      // 매우 빠르게 수십 번 누르는 경우에만 가장 오래된 하트를 정리해 렉 방지.
+      while (particles.size >= maxActive) removeHeart(particles.values().next().value);
       const heart = document.createElement("span");
       heart.className = "falling-heart";
       heart.textContent = "♥";
-      heart.style.setProperty("--heart-left", randomBetween(2, 95) + "%");
+      const time = randomBetween(HEARTS.minDuration, HEARTS.maxDuration);
+      const delay = randomBetween(0, HEARTS.maxDelay);
+      const angle = randomBetween(HEARTS.minAngle, HEARTS.maxAngle) * Math.PI / 180;
+      const speed = randomBetween(HEARTS.minSpeed, HEARTS.maxSpeed);
+      const velocityX = Math.cos(angle) * speed;
+      const velocityY = Math.sin(angle) * speed;
+      const gravity = randomBetween(HEARTS.minGravity, HEARTS.maxGravity);
+      heart.style.setProperty("--heart-start-x", originX + "px");
+      heart.style.setProperty("--heart-start-y", originY + "px");
       heart.style.setProperty("--heart-size", randomBetween(HEARTS.minSize, HEARTS.maxSize) + "px");
-      heart.style.setProperty("--heart-color", HEARTS.colors[i % HEARTS.colors.length]);
-      heart.style.setProperty("--heart-duration", randomBetween(HEARTS.minDuration, HEARTS.maxDuration) + "ms");
-      heart.style.setProperty("--heart-delay", randomBetween(0, HEARTS.maxDelay) + "ms");
-      heart.style.setProperty("--heart-drift", randomBetween(-45, 45) + "px");
-      heart.style.setProperty("--heart-spin", randomBetween(-100, 100) + "deg");
-      layer.append(heart);
+      heart.style.setProperty("--heart-color", HEARTS.colors[Math.floor(Math.random() * HEARTS.colors.length)]);
+      heart.style.setProperty("--heart-duration", time + "ms");
+      heart.style.setProperty("--heart-delay", delay + "ms");
+      const spin = randomBetween(-110, 110);
+
+      // [기능] 랜덤 방향으로 튀어나온 뒤 속도와 중력에 따라 곡선으로 낙하.
+      // 실제 좌표: x = vx*t, y = vy*t + g*t²/2.
+      // CSS 키프레임마다 이 좌표를 전달해 모바일에서도 가볍게 움직이게 합니다.
+      [0.2, 0.4, 0.6, 0.8, 1].forEach((progress, index) => {
+        const t = time / 1000 * progress;
+        heart.style.setProperty("--heart-x" + (index + 1), (velocityX * t).toFixed(2) + "px");
+        heart.style.setProperty("--heart-y" + (index + 1), (velocityY * t + gravity * t * t / 2).toFixed(2) + "px");
+        heart.style.setProperty("--heart-r" + (index + 1), (spin * progress).toFixed(2) + "deg");
+      });
+
+      const particle = { element: heart, timer: null };
+      particles.add(particle);
+      heart.addEventListener("animationend", () => removeHeart(particle), { once: true });
+      getHeartLayer().append(heart);
+      // 백그라운드 탭 등 animationend 누락에 대비한 개별 안전 정리.
+      particle.timer = setTimeout(() => removeHeart(particle), time + delay + 200);
     }
-    document.body.append(layer);
-    shower = layer;
-    cleanup = setTimeout(() => {
-      layer.remove();
-      if (shower === layer) shower = null;
-      button.classList.remove("is-loved");
-    }, HEARTS.maxDuration + HEARTS.maxDelay + 150);
   }
 
   // [기능] 실제 결혼 날짜로 강조된 기존 달력 스티커를 버튼으로 변경.

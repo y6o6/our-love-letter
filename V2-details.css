@@ -144,23 +144,48 @@
   pointer-events: none;
   user-select: none;
 }
+/* [기능] 하트 하나마다 발사점은 클릭한 버튼의 중앙이며,
+   이동 좌표는 V2-details.js에서 랜덤 각도 + 중력으로 계산합니다. */
 .wedding-heart-shower .falling-heart {
   position: absolute;
-  top: -48px;
-  left: var(--heart-left);
+  top: var(--heart-start-y);
+  left: var(--heart-start-x);
   font-family: Arial, sans-serif;
   font-size: var(--heart-size);
   line-height: 1;
   color: var(--heart-color);
   opacity: 0;
   text-shadow: 0 1px 2px #60223b30;
-  animation: wedding-heart-fall var(--heart-duration) var(--heart-delay) linear both;
+  animation: wedding-heart-burst var(--heart-duration) var(--heart-delay) linear both;
+  will-change: transform, opacity;
 }
-@keyframes wedding-heart-fall {
-  0% { transform: translate3d(0, 0, 0) rotate(-20deg); opacity: 0; }
-  10% { opacity: .95; }
-  85% { opacity: .85; }
-  100% { transform: translate3d(var(--heart-drift), calc(100vh + 95px), 0) rotate(var(--heart-spin)); opacity: 0; }
+/* [수정] 처음에는 버튼에서 작게 나타나 양옆으로 퍼지고,
+   중력처럼 아래로 점점 빠르게 떨어지다가 투명해집니다. */
+@keyframes wedding-heart-burst {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(.4);
+    opacity: .15;
+  }
+  20% {
+    transform: translate3d(calc(-50% + var(--heart-x1)), calc(-50% + var(--heart-y1)), 0) rotate(var(--heart-r1)) scale(1.08);
+    opacity: .98;
+  }
+  40% {
+    transform: translate3d(calc(-50% + var(--heart-x2)), calc(-50% + var(--heart-y2)), 0) rotate(var(--heart-r2));
+    opacity: .95;
+  }
+  60% {
+    transform: translate3d(calc(-50% + var(--heart-x3)), calc(-50% + var(--heart-y3)), 0) rotate(var(--heart-r3));
+    opacity: .82;
+  }
+  80% {
+    transform: translate3d(calc(-50% + var(--heart-x4)), calc(-50% + var(--heart-y4)), 0) rotate(var(--heart-r4)) scale(.92);
+    opacity: .42;
+  }
+  100% {
+    transform: translate3d(calc(-50% + var(--heart-x5)), calc(-50% + var(--heart-y5)), 0) rotate(var(--heart-r5)) scale(.7);
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wedding-heart-shower { display: none; }
