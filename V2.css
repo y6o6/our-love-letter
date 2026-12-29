@@ -2,7 +2,7 @@
    SEOKHYUN & JIEUN — V2 / PINK PHOTO ZINE
    [수정] 색상, 포스터 글자 위치, 테이프, 사진 프레임과 섹션 디자인.
    기존 style.css(기능/기본 구조) + firebase-guestbook.css는 유지하세요.
-   원본 사진은 편집하지 않았습니다. 흑백 효과는 아래 CSS에서만 적용합니다.
+   원본 사진은 편집하지 않았습니다. 사진 색감은 아래 CSS에서만 조절합니다.
    ====================================================================== */
 
 /* 01. [수정] V2 컬러와 글꼴. 영문 필기체/명조는 기존 웹폰트를 그대로 사용. */
@@ -15,6 +15,20 @@
   --zine-rule: #322b30;
   --zine-soft-rule: #c5b4bc;
   --zine-muted: #62575e;
+  /* [수정] 갤러리 외 모든 사진 색감 설정. 아래 3가지 중 원하는 값을 선택하세요.
+     흑백: var(--photo-tone-bw) / 저채도 컬러: var(--photo-tone-soft) / 원본: var(--photo-tone-original)
+     예: --feature-photo-filter: var(--photo-tone-original);
+     저채도 정도는 saturate(.55)의 값으로 조절(0=흑백, 1=원본 채도). */
+  --photo-tone-bw: grayscale(1);
+  --photo-tone-soft: saturate(.55);
+  --photo-tone-original: none;
+  --cover-photo-filter: var(--photo-tone-soft);   /* 메인: 저채도 컬러 */
+  --feature-photo-filter: var(--photo-tone-bw);   /* 중간 사진: 흑백 */
+  --envelope-photo-filter: var(--photo-tone-bw);  /* 봉투 사진(사용 시): 흑백 */
+  --closing-photo-filter: var(--photo-tone-bw);   /* 마지막 사진: 흑백 */
+  --cover-photo-zoom: 1.65;          /* [수정] 메인 사진 확대 비율. 1은 원본 크롭. */
+  --cover-photo-origin: 54% 100%;    /* [수정] 확대 중심(가로/세로). 현재 원본의 하단 인물 중심. */
+  --cover-grid-opacity: .28;         /* [수정] 모눈 선 투명도: 0=숨김, 1=진하게 */
   --zine-grid: 25px;              /* [수정] 메인 포스터 모눈 칸 크기 */
   --zine-photo-tile: clamp(18px, 5.3vw, 22px); /* [수정] 메인 타이포 스티커 글자 크기 */
   --zine-card-width: clamp(146px, 44vw, 184px); /* [수정] 롤링 사진 카드 폭 */
@@ -106,9 +120,12 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   overflow: hidden;
 }
 .oval-photo > img {
-  /* [수정] 메인 컬러 사진이 필요하면 filter: none 으로 변경 */
-  filter: grayscale(1) contrast(.98) brightness(1.01);
+  /* [수정] 색감 / 확대 / 중심은 :root의 --cover-photo-* 값에서 변경.
+     원본 사진은 그대로이며, 기존 커버 프레임 안에서 인물 부분을 중앙으로 확대합니다. */
+  filter: var(--cover-photo-filter);
   object-fit: cover;
+  transform: scale(var(--cover-photo-zoom));
+  transform-origin: var(--cover-photo-origin);
 }
 .oval-frame::before,
 .oval-frame::after {
@@ -131,7 +148,7 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   background-image: linear-gradient(to right, #27222875 1px, transparent 1px),
                     linear-gradient(to bottom, #27222875 1px, transparent 1px);
   background-size: var(--zine-grid) var(--zine-grid);
-  opacity: .76;
+  opacity: var(--cover-grid-opacity);
 }
 .cover h1 {
   grid-area: hero;
@@ -139,33 +156,55 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   position: relative;
   place-self: start stretch;
   min-width: 0;
-  margin: calc(var(--zine-grid) * 3) var(--zine-grid) 0;
+  margin: var(--zine-grid) var(--zine-grid) 0;
   display: grid;
   grid-template-columns: minmax(0,1fr);
   align-items: start;
-  gap: calc(var(--zine-grid) * .55);
+  gap: 0;
   color: var(--zine-ink);
   font: 400 var(--zine-photo-tile)/1 var(--zine-mono);
   line-height: var(--zine-grid);
   text-transform: uppercase;
-  letter-spacing: calc(var(--zine-grid) - 1ch);
+  letter-spacing: 0;
   pointer-events: none;
 }
-.cover h1 span, .cover h1 em {
-  display: block;
-  max-width: 100%;
+/* [수정] 글자 하나마다 정확히 모눈 1칸을 사용. 끝의 빈 분홍색 칸 없음.
+   이름을 변경해도 script.js가 글자 개수만큼 자동 생성합니다. */
+.cover h1 > span,
+.cover h1 > em {
+  display: inline-flex;
+  flex-wrap: wrap;
   width: max-content;
-  padding: 0 0 0 calc((var(--zine-grid) - 1ch) / 2);
+  max-width: 100%;
+  padding: 0;
   color: var(--zine-ink);
   background-color: var(--zine-pink);
-  background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--zine-grid) - 1px), #28212850 calc(var(--zine-grid) - 1px) var(--zine-grid));
   box-shadow: 1px 1px 0 #2225;
   font-style: normal;
   overflow-wrap: anywhere;
 }
-.cover h1 span:first-of-type { justify-self: start; }
-.cover h1 em { justify-self: center; min-width: var(--zine-grid); padding: 0 6px; text-align: center; font-size: .82em; letter-spacing: 0; background-image: none; }
-.cover h1 span:last-of-type { justify-self: end; }
+.cover h1 > span:first-of-type { justify-self: start; }
+.cover h1 > span:last-of-type { justify-self: end; }
+.cover h1 .name-tile {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--zine-grid);
+  width: var(--zine-grid);
+  height: var(--zine-grid);
+  border-right: 1px solid #28212840;
+}
+.cover h1 .name-tile:last-child { border-right: 0; }
+.cover h1 > em {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: var(--zine-grid);
+  height: var(--zine-grid);
+  min-width: 0;
+  font-size: .82em;
+  letter-spacing: 0;
+}
 .cover-ornament, .frame-flower { display: none; }
 .cover-meta {
   grid-area: meta;
@@ -199,7 +238,7 @@ body { background: #1e1b1e; color: var(--zine-ink); }
 .cover-welcome { grid-area: welcome; margin: 8px 0 0; font-size: 13px; color: var(--zine-muted); }
 @media (max-width: 360px) {
   .cover { padding-left: 17px; padding-right: 17px; }
-  .cover h1 { margin-top: calc(var(--zine-grid) * 3); }
+  .cover h1 { margin-top: var(--zine-grid); }
 }
 
 /* 03. [수정] 종이 경계와 마스킹테이프. 첨부한 실제 테이프 이미지를 사용.
@@ -267,7 +306,7 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   height: auto;
   object-fit: cover;
   border: 1px solid #281d24;
-  filter: grayscale(1) contrast(.98);
+  filter: var(--feature-photo-filter);
   background: #c9c5c7;
   box-shadow: 3px 3px 0 #251c27a0;
 }
@@ -312,6 +351,9 @@ body { background: #1e1b1e; color: var(--zine-ink); }
 .couple-names > span { color: var(--zine-pink-dark); }
 .couple-names small { color: var(--zine-muted); }
 .couple-names strong { font-weight: 600; letter-spacing: .025em; }
+
+/* [수정] 봉투 사진 섹션을 다시 사용할 경우에도 색감 옵션 적용. */
+.envelope-photo > img { filter: var(--envelope-photo-filter); }
 
 /* 05. [수정] 갤러리 — 첨부한 손그림 3종 프레임을 CSS 스프라이트로 활용.
    사진은 2줄 무한 롤링. 열/페이지로 묶지 않으며 원본의 크게 보기 기능을 유지.
@@ -360,34 +402,72 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   padding-right: var(--zine-lane-gap);
   align-items: center;
 }
+/* [수정] 프레임/사진을 같은 비율 좌표로 고정.
+   좌우/상하 여백을 %로 정해 모바일 브라우저에서도 이미지가 프레임 밖으로 나가지 않습니다.
+   원본 프레임 스프라이트 792×291px을 230×291px씩 표시합니다. */
 .gallery-item.rolling-card {
+  --photo-left: 14%;
+  --photo-top: 13.5%;
+  --photo-width: 67%;
+  --photo-height: 70%;
+  box-sizing: border-box;
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
   width: var(--zine-card-width);
+  min-width: var(--zine-card-width);
   flex: 0 0 var(--zine-card-width);
-  aspect-ratio: 220 / 291;
+  /* [기능] Safari에서 이미지의 100% 높이가 프레임 높이를 늘리지 않도록 명시. */
+  height: calc(var(--zine-card-width) * 1.26521739);
+  min-height: 0;
+  aspect-ratio: auto;
   margin: 0;
-  padding: 20px 20px 24px;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background-color: var(--zine-paper);
   background-image: url("images/design/frames.webp");
   background-repeat: no-repeat;
-  background-size: 360% 100%;
+  background-size: 344.347826% 100%;
   background-position: 0% 50%;
   position: relative;
   overflow: hidden;
   box-shadow: 2px 4px 8px #28212724;
-  rotate: -1.5deg;
+  transform: rotate(-1.5deg);
   touch-action: pan-y;
 }
-.gallery-item.rolling-card[data-frame="1"] { background-position: 50% 50%; rotate: 1.4deg; padding: 19px 24px 23px; }
-.gallery-item.rolling-card[data-frame="2"] { background-position: 100% 50%; rotate: -.4deg; padding: 23px 22px 24px; }
+.gallery-item.rolling-card[data-frame="1"] {
+  --photo-left: 18%;
+  --photo-top: 11%;
+  --photo-width: 64%;
+  --photo-height: 76%;
+  background-position: 50% 50%;
+  transform: rotate(1.4deg);
+}
+.gallery-item.rolling-card[data-frame="2"] {
+  --photo-left: 19%;
+  --photo-top: 14%;
+  --photo-width: 64%;
+  --photo-height: 69%;
+  background-position: 100% 50%;
+  transform: rotate(-.4deg);
+}
 .gallery-item.rolling-card img {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: #e3d5dd;
-  /* [수정] 갤러리는 원본 컬러 유지. 흑백으로 통일하려면 grayscale(1)로 변경. */
+  left: var(--photo-left);
+  top: var(--photo-top);
+  width: var(--photo-width);
+  height: var(--photo-height);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  /* [수정] contain = 사진 전체 표시, cover = 꽉 채우기(일부 잘릴 수 있음). */
+  object-fit: contain;
+  object-position: center;
+  background: transparent;
+  /* [수정] 갤러리 자체의 기존 색감 유지. 위 비갤러리 색감 변수와 분리. */
   filter: saturate(.87) contrast(.98);
   user-select: none;
   -webkit-user-drag: none;
@@ -415,8 +495,8 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   padding: 0 18px;
 }
 .rolling-controls button {
-  min-width: 42px;
-  height: 39px;
+  min-width: 44px;
+  height: 44px;
   border: 1px solid var(--zine-ink);
   border-radius: 0;
   color: var(--zine-ink);
@@ -426,9 +506,24 @@ body { background: #1e1b1e; color: var(--zine-ink); }
   padding: 0 8px;
 }
 .rolling-controls .rolling-pause {
-  min-width: 96px;
-  font: 600 12px/1 var(--sans);
+  /* [수정] 자동재생 버튼의 텍스트 대신 CSS 아이콘 사용. */
+  min-width: 44px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--zine-ink);
   background: var(--zine-pink);
+}
+.rolling-controls .rolling-pause::before {
+  content: "";
+  display: block;
+  width: 15px;
+  height: 16px;
+  background: linear-gradient(to right, currentColor 0 36%, transparent 36% 64%, currentColor 64% 100%);
+}
+.rolling-controls .rolling-pause[aria-pressed="true"]::before {
+  background: currentColor;
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
 }
 .rolling-controls button:active { box-shadow: 0 0 0 var(--zine-ink); translate: 2px 2px; }
 .gallery-foot { font: 400 12px/1.65 var(--sans); margin: 17px 18px 0; color: var(--zine-muted); }
@@ -576,7 +671,7 @@ summary span { color: var(--zine-pink-dark); }
   height: auto;
   aspect-ratio: 4 / 4.9;
   object-fit: cover;
-  filter: grayscale(1) contrast(.98);
+  filter: var(--closing-photo-filter);
   border: 1px solid var(--zine-ink);
   box-shadow: 3px 3px 0 #241c28a0;
 }

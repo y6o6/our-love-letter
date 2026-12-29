@@ -30,6 +30,23 @@ const setText = (selector, value) => $$(selector).forEach(node => { node.textCon
 // 1. config.js의 이름, 인사말, 대표 이미지 적용
 setText("[data-groom-en]", W.groom.en);
 setText("[data-bride-en]", W.bride.en);
+// [V2 디자인] 커버 이름만 글자 1개 = 핑크 격자 1칸으로 표시(빈 끝 칸 없음).
+// config.js의 신랑/신부 영문 이름을 그대로 사용하고 다른 영역 이름은 변경하지 않습니다.
+const coverNames = $(".cover h1");
+if (coverNames) {
+  coverNames.setAttribute("aria-label", W.groom.en + " & " + W.bride.en);
+  coverNames.querySelectorAll(":scope > span").forEach(name => {
+    const characters = Array.from(name.textContent);
+    name.replaceChildren();
+    for (const character of characters) {
+      const tile = document.createElement("span");
+      tile.className = "name-tile";
+      tile.setAttribute("aria-hidden", "true");
+      tile.textContent = character;
+      name.append(tile);
+    }
+  });
+}
 setText("[data-groom-ko]", W.groom.ko);
 setText("[data-bride-ko]", W.bride.ko);
 // [수정] 브라우저 탭에 표시되는 제목 뒤의 영문 문구.
@@ -234,29 +251,8 @@ async function copyText(value, successMessage) {
 // [수정] 주소 복사 성공 시 안내 메시지.
 $("#copyAddress").addEventListener("click", () => copyText(W.event.address, "주소를 복사했어요."));
 
-// 5. 캘린더에 저장: 날짜 및 실제 예식장은 config.js 설정값 사용
-const icsEscape = value => String(value).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-const icsTimestamp = date => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-$("#calendarSave").addEventListener("click", () => {
-  // [수정] 캘린더 이벤트 제목 및 장소 표시 형식. 날짜는 config.js에서 자동 연동.
-  const calendar = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wedding Invitation//KO",
-    "BEGIN:VEVENT", "UID:wedding-" + W.event.date + "@invitation",
-    "DTSTAMP:" + icsTimestamp(new Date()),
-    "DTSTART:" + icsTimestamp(weddingInstant),
-    "SUMMARY:" + icsEscape(W.groom.ko + " & " + W.bride.ko + " 결혼식"),
-    "LOCATION:" + icsEscape(W.event.venue + " " + W.event.address + " " + W.event.room),
-    "END:VEVENT", "END:VCALENDAR"
-  ].join("\r\n") + "\r\n";
-  const url = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
-  const link = document.createElement("a");
-  // [수정] 저장할 캘린더 파일 이름. 확장자 .ics는 유지.
-  link.href = url; link.download = "wedding.ics";
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  // [수정] 저장 안내 문구.
-  notify("캘린더 파일을 열어 일정을 저장해 주세요.");
-});
+// 5. [수정] iOS·Android 브라우저의 .ics 저장 호환 문제로 저장 버튼과 해당 코드 제거.
+// 예식일 달력과 D-day 자동 계산은 위 2번에서 그대로 동작합니다.
 
 // 6. V2 갤러리: 손그림 프레임 + 끊김 없는 무한 롤링 + 기존 확대 팝업
 // [수정] 속도/줄 수는 파일 상단 UI.gallerySpeed / UI.galleryLanes,
@@ -419,9 +415,11 @@ if (availablePhotos.length) {
 }
 
 function updateRollingPauseButton() {
-  galleryPause.textContent = userPaused ? "자동 재생" : "일시정지";
+  // [V2 디자인] 아이콘 모양은 V2.css의 aria-pressed 상태로 자동 전환합니다.
   galleryPause.setAttribute("aria-pressed", String(userPaused));
-  galleryPause.setAttribute("aria-label", userPaused ? "자동 롤링 재생" : "자동 롤링 일시정지");
+  const label = userPaused ? "자동 롤링 재생" : "자동 롤링 일시정지";
+  galleryPause.setAttribute("aria-label", label);
+  galleryPause.setAttribute("title", label);
 }
 galleryPause.addEventListener("click", () => { userPaused = !userPaused; updateRollingPauseButton(); });
 updateRollingPauseButton();
