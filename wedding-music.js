@@ -5,7 +5,8 @@
    index.html의 <head>에서 <script defer src="wedding-music.js"></script>
    를 한 줄 추가하세요.
    [수정] 아래 MUSIC 설정에서 음악 파일, 반복, 볼륨을 편집할 수 있습니다.
-   [기능] 자동재생 시도 → 제한 시 첫 터치/클릭에서 재시도 → 직접 정지 시 자동재생 해제.
+   [기능] 최초 접속 자동재생 시도, 제한 시 첫 터치/클릭에서 재시도.
+   [기능] 페이지가 숨겨지거나 앱/탭을 전환하면 음악을 정지. 수동 정지 상태는 유지.
    =================================================================== */
 (() => {
   const MUSIC = {
@@ -15,6 +16,8 @@
     autoplay: true, // [수정] 접속 시 자동재생 시도 (브라우저가 허용하는 경우)
     firstGesture: true, // [수정] 자동재생 제한 시 첫 터치/클릭에서 재생 시도
     showTapHint: true, // [수정] 자동재생 제한 시 작은 재생 안내 표시
+    pauseWhenHidden: true, // [수정] 앱/탭 전환, 잠금, 페이지를 떠날 때 음악 일시정지
+    resumeWhenVisible: true, // [수정] 다시 청첩장을 볼 때 이전 재생 의도가 있으면 이어서 재생
     labelOn: "배경음악 정지",
     labelOff: "배경음악 재생"
   };
@@ -121,8 +124,14 @@
   document.body.append(audio, button, status);
   let statusTimer = null, pending = false;
   let attempt = 0;
-  let stoppedByUser = false;
+  let wantsPlayback = !!MUSIC.autoplay;
   let gestureArmed = false;
+  let pageSuspended = false;
+  let windowInactive = false;
+
+  function isInactive() {
+    return MUSIC.pauseWhenHidden && (document.hidden || pageSuspended || windowInactive);
+  }
 
   function update() {
     const playing = !audio.paused && !audio.ended;
@@ -139,19 +148,21 @@
   }
 
   function announce(message, persist = false) {
+    if (isInactive()) return;
     clearTimeout(statusTimer);
     status.textContent = message;
     status.hidden = false;
     if (!persist) statusTimer = setTimeout(() => { status.hidden = true; }, 3800);
   }
 
-  // [기능] 초기 재생이 막혀도 사용자 터치가 들어오는 순간 직접 play()를 실행.
-  // 자동재생 제한은 파일 오류와 구분합니다. 한 번 실패해도 다음 제스처에서 재시도.
+  // [기능] 최초 접속 자동재생이 차단되면 실제 사용자 제스처에서 직접 play()를 호출.
+  // 음표 버튼을 반드시 누를 필요는 없으나, iOS 등의 정책상 스크롤만으로는 재생이 보장되지 않습니다.
   function armGesture() {
-    if (gestureArmed || stoppedByUser || !MUSIC.firstGesture) return;
+    if (gestureArmed || !wantsPlayback || !MUSIC.firstGesture || isInactive()) return;
     gestureArmed = true;
     document.addEventListener("click", onGesture, true);
     document.addEventListener("touchend", onGesture, {capture: true, passive: true});
+    document.addEventListener("pointerup", onGesture, {capture: true, passive: true});
   }
 
   function disarmGesture() {
@@ -159,43 +170,52 @@
     gestureArmed = false;
     document.removeEventListener("click", onGesture, true);
     document.removeEventListener("touchend", onGesture, true);
+    document.removeEventListener("pointerup", onGesture, true);
   }
 
   function onGesture(event) {
-    // [기능] 음표 버튼의 클릭은 전용 핸들러에 맡겨 중복 재생/정지를 방지.
-    if (!event.isTrusted || button.contains(event.target) || stoppedByUser) return;
-    // 이미 재생이 시작됐거나 로딩 중이면 중복 재생하지 않습니다.
+    // [기능] 음표 버튼 클릭은 전용 핸들러에 맡겨 중복 재생/정지를 방지.
+    if (!event.isTrusted || button.contains(event.target) || !wantsPlayback || isInactive()) return;
     if (!audio.paused && !audio.ended) return;
-    startPlayback("gesture");
+    startPlayback("gesture"); // 사용자 이벤트 안에서 직접 호출
   }
 
   function showBlocked() {
-    if (MUSIC.autoplay && !stoppedByUser) armGesture();
+    armGesture();
     if (MUSIC.showTapHint) {
-      announce(MUSIC.firstGesture ? "화면을 터치하면 음악이 재생돼요. ♫" :
+      announce(MUSIC.firstGesture ? "화면을 한 번 터치하면 음악이 재생돼요. ♫" :
         "음표 버튼을 누르면 음악이 재생돼요. ♫", true);
     }
   }
 
   function showError() {
+    if (!wantsPlayback) return;
     announce("음악을 재생하지 못했어요. 음표 버튼을 다시 누르거나 음원 연결을 확인해 주세요.");
   }
 
-  // [기능] 실제 재생은 사용자 클릭/터치 핸들러 안에서 지연 없이 호출합니다.
-  // 타이머, 스크롤, 강제 음소거 해제 등으로 브라우저의 차단을 우회하지 않습니다.
+  // [기능] 음악 재생이 성공한 뒤에만 재생 안내를 제거합니다.
+  // 앱 전환으로 취소된 이전 비동기 재생 요청은 새로운 상태를 덮어쓰지 못합니다.
   async function startPlayback(source) {
+    if (isInactive() || !wantsPlayback) return;
     const id = ++attempt;
     pending = true;
     update();
     try {
       if (audio.error && source !== "auto") audio.load();
-      // iOS에서 유효한 사용자 제스처를 유지하려면 이 호출 이전에 await를 두지 마세요.
+      // iOS에서 유효한 제스처를 유지하려면 이 호출 이전에 await를 두지 마세요.
       await audio.play();
-      if (id !== attempt) return;
+      if (id !== attempt) {
+        if (isInactive() || !wantsPlayback) audio.pause();
+        return;
+      }
+      if (isInactive() || !wantsPlayback) {
+        audio.pause();
+        return;
+      }
       disarmGesture();
       clearStatus();
     } catch (error) {
-      if (id !== attempt) return;
+      if (id !== attempt || isInactive() || !wantsPlayback) return;
       if (error?.name === "NotAllowedError") showBlocked();
       else if (error?.name !== "AbortError") showError();
     } finally {
@@ -203,37 +223,107 @@
     }
   }
 
+  function pausePlayback() {
+    ++attempt; // 로딩 또는 진행 중인 재생 요청도 함께 취소
+    pending = false;
+    disarmGesture();
+    audio.pause();
+    clearStatus();
+    update();
+  }
+
   button.addEventListener("click", () => {
     if (!audio.paused && !audio.ended) {
-      // [기능] 수동 정지 후 다른 영역을 터치해도 음악을 다시 켜지 않습니다.
-      stoppedByUser = true;
-      ++attempt;
-      pending = false;
-      disarmGesture();
-      audio.pause();
-      clearStatus();
-      update();
+      wantsPlayback = false; // 직접 정지한 상태는 앱을 다시 열어도 유지
+      pausePlayback();
       return;
     }
-    stoppedByUser = false;
+    wantsPlayback = true;
+    windowInactive = false; // 보이는 페이지의 실제 사용자 입력
     startPlayback("button");
   });
 
-  for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, update);
+  function enforceForeground() {
+    if (isInactive() || !wantsPlayback) {
+      audio.pause();
+      update();
+      return false;
+    }
+    return true;
+  }
+
+  audio.addEventListener("play", () => {
+    if (enforceForeground()) update();
+  });
   audio.addEventListener("playing", () => {
+    if (!enforceForeground()) return;
     disarmGesture();
     clearStatus();
     update();
   });
+  audio.addEventListener("pause", update);
+  audio.addEventListener("ended", () => {
+    if (!MUSIC.loop) wantsPlayback = false;
+    update();
+  });
   audio.addEventListener("error", () => {
-    if (!pending) showError();
+    if (!pending && !isInactive()) showError();
     update();
   });
 
+  // [기능] 모바일 앱 전환, 화면 잠금, 탭 전환, 페이지 이탈 시 즉시 pause().
+  // 브라우저가 이벤트를 전달할 수 있는 범위 안에서 백그라운드 재생을 방지합니다.
+  function suspendForBackground() {
+    if (!MUSIC.pauseWhenHidden) return;
+    if (!MUSIC.resumeWhenVisible) wantsPlayback = false;
+    pausePlayback();
+  }
+  function resumeIfForeground() {
+    if (isInactive() || !MUSIC.resumeWhenVisible || !wantsPlayback || pending ||
+        (!audio.paused && !audio.ended)) return;
+    armGesture();
+    startPlayback("resume");
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspendForBackground();
+    else {
+      // 모바일에서는 앱 전환 후 focus가 별도로 오지 않을 수도 있습니다.
+      windowInactive = false;
+      resumeIfForeground();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    pageSuspended = true;
+    suspendForBackground();
+  });
+  window.addEventListener("pageshow", () => {
+    pageSuspended = false;
+    windowInactive = false;
+    resumeIfForeground();
+  });
+  // [기능] Safari/인앱 브라우저가 visibilitychange보다 먼저 blur를 보내는 경우에도 정지.
+  window.addEventListener("blur", () => {
+    windowInactive = true;
+    suspendForBackground();
+  });
+  window.addEventListener("focus", () => {
+    windowInactive = false;
+    resumeIfForeground();
+  });
+  document.addEventListener("freeze", () => {
+    pageSuspended = true;
+    suspendForBackground();
+  });
+  document.addEventListener("resume", () => {
+    pageSuspended = false;
+    windowInactive = false;
+    resumeIfForeground();
+  });
+
   update();
-  // [기능] PC/Safari/카카오톡 등에서 자동재생을 허용하는 경우 바로 시작됩니다.
-  // 차단되는 환경에서는 화면 내 첫 실제 사용자 제스처 또는 음표 버튼이 필요합니다.
-  if (MUSIC.autoplay) {
+  // [기능] 자동재생을 허용하는 브라우저는 접속 즉시 시작.
+  // Safari/카카오톡 등에서 소리 있는 자동재생을 금지하면 실제 터치가 필요합니다.
+  if (MUSIC.autoplay && !isInactive()) {
     armGesture();
     startPlayback("auto");
   }

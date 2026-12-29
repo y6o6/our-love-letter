@@ -50,7 +50,7 @@ async function connectGuestbook() {
   const PAGER = {
     maxButtons: 5, // [수정] 한 번에 표시할 페이지 번호 개수
     prevText: "‹", nextText: "›", // [수정] 이전/다음 버튼 아이콘
-    scrollToList: true, // [수정] 페이지 이동 시 목록 상단으로 스크롤
+    keepButtonPosition: true, // [수정] 페이지 전환 전후 페이징 위치를 유지 (자동 스크롤 없음)
   };
   let currentPage = 1;
   let cursors = [null]; // 각 페이지를 가져올 때 사용한 Firestore 커서, 첫 페이지는 null
@@ -88,10 +88,11 @@ async function connectGuestbook() {
   const pagerStyle = document.createElement("style");
   pagerStyle.textContent = `
     .guest-pager {
-      display: flex; justify-content: center; align-items: center;
-      gap: 6px; flex-wrap: wrap; margin-top: 18px;
+      display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center;
+      gap: 6px; width: min(100%, 282px); margin: 18px auto 0; overflow-anchor: none;
     }
     .guest-pager[hidden], .guest-page-status[hidden] { display: none !important; }
+    #guestEntries { overflow-anchor: none; }
     .guest-page-numbers { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
     .guest-pager button {
       min-width: 36px; min-height: 40px; padding: 6px 8px; box-sizing: border-box;
@@ -107,7 +108,7 @@ async function connectGuestbook() {
     .guest-pager button:disabled:not([aria-current="page"]) { opacity: .35; cursor: default; }
     .guest-pager button:focus-visible { outline: 2px solid var(--zine-pink-dark, #a34e76); outline-offset: 3px; }
     .guest-page-status { margin: 9px 0 0; color: var(--zine-muted, #72675f); font: 12px/1.5 var(--sans, sans-serif); text-align: center; }
-    @media (max-width: 340px) { .guest-pager { gap: 4px; } .guest-page-numbers { gap: 3px; } .guest-pager button { min-width: 30px; padding: 5px; } }
+    @media (max-width: 340px) { .guest-pager { gap: 4px; grid-template-columns: 30px minmax(0, 1fr) 30px; } .guest-page-numbers { gap: 3px; } .guest-pager button { min-width: 30px; padding: 5px; } }
   `;
   document.head.append(pagerStyle);
 
@@ -135,7 +136,7 @@ async function connectGuestbook() {
       b.setAttribute("aria-label", "방명록 " + i + " 페이지");
       if (i === currentPage) b.setAttribute("aria-current", "page");
       b.disabled = busy || i === currentPage;
-      b.addEventListener("click", () => loadEntries(i, {scroll: true}));
+      b.addEventListener("click", () => loadEntries(i, {keepPosition: true}));
       numbers.append(b);
     }
   }
@@ -179,14 +180,15 @@ async function connectGuestbook() {
     list.append(article);
   }
 
-  async function loadEntries(target = 1, {reset = false, scroll = false, internal = false} = {}) {
+  async function loadEntries(target = 1, {reset = false, keepPosition = false, internal = false} = {}) {
     if (loading || (writing && !internal)) return;
     target = reset ? 1 : Math.max(1, Math.floor(Number(target) || 1));
     if (!reset && target > cursors.length) return;
     loading = true;
     syncControls();
     list.setAttribute("aria-busy", "true");
-    status(listStatus, "축하 메시지를 불러오는 중입니다.");
+    // [기능] 페이징 시 기존 메시지와 버튼을 유지. 로딩 문구로 높이를 바꾸지 않습니다.
+    if (!keepPosition || !listOkay) status(listStatus, "축하 메시지를 불러오는 중입니다.");
     try {
       const fetchPage = (cursor) => {
         const constraints = [orderBy("createdAt", "desc")];
@@ -204,6 +206,10 @@ async function connectGuestbook() {
       const page = result.docs.slice(0, pageSize);
       const nextExists = result.docs.length > pageSize;
       const nextCursor = nextExists ? page[page.length - 1] : null;
+      // [기능] 클릭 시점이 아니라 화면 교체 바로 직전에 위치를 기억합니다.
+      // 네트워크 응답을 기다리는 동안 사용자가 직접 스크롤한 위치도 존중합니다.
+      const anchorTop = keepPosition && PAGER.keepButtonPosition && !pager.hidden
+        ? pager.getBoundingClientRect().top : null;
       // 새 페이지 조회가 성공한 후에만 기존 글을 바꿔 네트워크 오류 시 내용이 사라지지 않도록 합니다.
       list.replaceChildren();
       page.forEach(renderEntry);
@@ -222,9 +228,17 @@ async function connectGuestbook() {
       listOkay = true;
       if (!wasConnected && !writing) status(submitStatus, "");
       status(listStatus, page.length ? "" : "첫 번째 축하 메시지를 남겨주세요.");
-      if (scroll && PAGER.scrollToList) {
-        requestAnimationFrame(() => tools.scrollIntoView({block: "start",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"}));
+      // [기능] 자동으로 목록 위로 올라가지 않습니다.
+      // 글자 수/글 개수 차이로 목록 높이가 변해도 페이지 버튼의 화면상 위치를 유지합니다.
+      if (anchorTop !== null) {
+        syncControls(); // 새 페이지의 버튼 크기/표시 여부까지 반영한 뒤 측정
+        if (!pager.hidden) {
+          const delta = pager.getBoundingClientRect().top - anchorTop;
+          if (Math.abs(delta) > .5) {
+            // behavior: "instant"로 CSS의 smooth 스크롤 설정에 영향받지 않습니다.
+            window.scrollBy({top: delta, left: 0, behavior: "instant"});
+          }
+        }
       }
     } catch (error) {
       console.error("방명록 조회 실패", error);
@@ -239,8 +253,8 @@ async function connectGuestbook() {
 
   tools.hidden = false;
   refresh.addEventListener("click", () => loadEntries(1, {reset: true}));
-  prev.addEventListener("click", () => loadEntries(currentPage - 1, {scroll: true}));
-  next.addEventListener("click", () => loadEntries(currentPage + 1, {scroll: true}));
+  prev.addEventListener("click", () => loadEntries(currentPage - 1, {keepPosition: true}));
+  next.addEventListener("click", () => loadEntries(currentPage + 1, {keepPosition: true}));
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
