@@ -1,9 +1,9 @@
 "use strict";
 /* =====================================================================
-   OUR LOVE LETTER — V2 차분한 레드 페이퍼 입장 + 계속 흩날리는 꽃가루
+   OUR LOVE LETTER — V2 반투명 트레이싱지로 실제 메인 직접 열기 + 꽃가루
    [사용] PC 애니메이션 공통 설정은 아래 MOTION에서 변경하세요.
-   [수정] 입장 재생 여부/반복: config.js entrance 설정. 시간/문구: 아래 INTRO.
-   [수정] 종이 색/텍스처: 아래 전용 CSS. 꽃가루: 아래 POLLEN.
+   [수정] 입장 재생 여부/반복: config.js entrance 설정. 시간: 아래 INTRO.
+   [수정] 트레이싱지 색/투명도/타이밍: 아래 전용 CSS. 꽃가루: 아래 POLLEN.
    17일 버튼의 별도 하트 효과(V2-details.js)는 수정하지 않습니다.
    ===================================================================== */
 (() => {
@@ -37,12 +37,9 @@
     else media.addListener?.(motionChanged);
   }
 
-  // [수정] 입장 카드 — 네 방향 종이가 열리고 이름이 나타난 뒤 청첩장으로 전환.
+  // [수정] 텍스트 카드 없이 메인 위에 반투명 종이만 표시합니다.
   const INTRO = {
-    durationMs: 3200,             // [수정] 전체 재생 시간(ms). 권장 2600~4000.
-    title: "Our Love Letter",      // [수정] 카드 작은 상단 문구
-    nameFallback: ["Seokhyun", "Jieun"], // config.js 이름이 없을 때만 사용
-    dateFallback: "2027.04.17",   // config.js 날짜가 없을 때만 사용
+    durationMs: 2400, // [수정] 봉인이 풀리고 종이가 완전히 열리는 시간(ms). 2000~3000 권장.
   };
 
   // [수정] 청첩장 페이지를 보는 동안 계속 흩날리는 작은 꽃잎/꽃가루.
@@ -75,198 +72,118 @@
       user-select: none;
       -webkit-user-select: none;
     }
+    /* [수정] 반투명 종이의 색. 실제 청첩장을 바로 보여 주기 위해 레이어와 스테이지는 투명하게 유지. */
     .wedding-letter-intro {
       z-index: 850;
-      isolation: isolate;
-      --letter-dark: #642923; /* [수정] 붉은 종이의 가장 진한 음영 */
-      --letter-red: var(--frame-deep, #943e37); /* 갤러리 프레임 컬러 테마와 자동 연결 */
-      --letter-light: #b66455;
-      --letter-cream: #fff5df;
-      background: #2d2422;
+      --letter-ink: var(--frame-deep, #943e37);
+      --letter-tape: #e9d8c7; /* [수정] 중앙 봉인 종이색 */
+      --vellum-color: rgba(237, 233, 216, .80); /* [수정] .65로 낮추면 실제 메인이 더 선명하게 비칩니다. */
+      --vellum-blur: 3px; /* [수정] 종이를 통해 비치는 실제 사진의 흐림 정도 */
+      background: transparent;
       display: grid;
       place-items: center;
-      animation: letter-intro-exit var(--letter-total) linear both;
     }
     .wedding-letter-intro .letter-stage {
       position: relative;
       width: min(100%, var(--page-width, 460px));
       height: 100%;
       overflow: hidden;
-      isolation: isolate;
-      background: radial-gradient(ellipse at 48% 37%, var(--letter-red), var(--letter-dark) 85%);
-      box-shadow: 0 0 45px #0004;
+      background: transparent;
+      color: var(--letter-ink);
     }
-    /* 종이 결: 큰 이미지 없이 미세한 질감만 표현. */
-    .letter-stage::before {
-      content: "";
+    /* [기능] 트레이싱지 이외의 별도 텍스트/사진/불투명 배경을 만들지 않습니다.
+       종이가 움직이면 아래에 이미 렌더링되어 있는 실제 메인 화면이 바로 드러납니다. */
+    /* [수정] 위/아래 반투명 창. 글자가 흐리게 비치는 효과는 backdrop-filter.
+       지원하지 않는 환경은 반투명 종이 색상으로 자연스럽게 대체됩니다. */
+    .letter-vellum {
       position: absolute;
-      inset: 0;
-      z-index: 1;
-      background-image: radial-gradient(#fff3 .45px, transparent .75px),
-                        radial-gradient(#24130f33 .4px, transparent .7px);
-      background-position: 0 0, 2px 2px;
-      background-size: 4px 4px;
-      opacity: .25;
-      pointer-events: none;
-    }
-    /* [수정] 안쪽 축하 카드의 테두리 — 손그림 갤러리와 어울리는 단순한 곡선 장식. */
-    .letter-card-border {
-      position: absolute;
-      z-index: 2;
-      inset: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
-      border: 1px solid #e6b8a959;
-      border-radius: 22px 22px 22px 22px / 28px 28px 28px 28px;
-      box-shadow: inset 0 0 0 4px #541c1938, inset 0 0 0 5px #e6b8a92e;
-      opacity: 0;
-      animation: letter-card-reveal var(--letter-total) ease both;
-    }
-    .letter-card-border::before,
-    .letter-card-border::after {
-      content: "❦";
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      color: #ecc7b292;
-      font: 24px/1 Georgia, serif;
-      background: var(--letter-red);
-      padding: 0 12px;
-    }
-    .letter-card-border::before { top: -12px; }
-    .letter-card-border::after { bottom: -12px; transform: translateX(-50%) rotate(180deg); }
-    /* [수정] 이름과 날짜의 서체/크기. 기존 웹폰트를 사용하고 없으면 명조. */
-    .letter-center {
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      padding: 45px 30px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      color: var(--letter-cream);
-      opacity: 0;
-      animation: letter-card-reveal var(--letter-total) cubic-bezier(.2,.6,.3,1) both;
-    }
-    .letter-center .letter-kicker {
-      margin: 0 0 21px;
-      font: 400 10px/1.5 var(--zine-mono, "Courier New", monospace);
-      letter-spacing: .28em;
-      text-transform: uppercase;
-    }
-    .letter-center .letter-names {
-      max-width: 100%;
-      margin: 0;
-      font: 400 clamp(47px, 12vw, 63px)/1.14 var(--script, "Great Vibes", "Georgia", serif);
-      letter-spacing: -.025em;
-      font-style: italic;
-      text-shadow: 0 2px 12px #34140f35;
-      overflow-wrap: anywhere;
-    }
-    .letter-center .letter-names span { display: block; }
-    .letter-center .letter-amp {
-      font: 400 clamp(29px, 8vw, 38px)/1.12 var(--script, "Georgia", serif);
-      margin: 1px 0 2px;
-    }
-    .letter-center .letter-divider {
-      width: 42px; height: 1px; background: #f0ccbca6; margin: 22px 0 16px;
-    }
-    .letter-center .letter-date {
-      margin: 0;
-      font: 400 13px/1.5 var(--zine-mono, "Courier New", monospace);
-      letter-spacing: .14em;
-    }
-    /* [수정] 네 방향에서 열리는 붉은 종이 플랩. 레퍼런스의 분위기를 참고해
-       별도의 단순한 곡선과 음각 테두리를 만든 독립 디자인입니다.
-       각 플랩은 한 번만 이동하며 새로운 요소가 계속 생성되지 않습니다. */
-    .letter-flap {
-      position: absolute;
-      z-index: 4;
-      background: linear-gradient(148deg, #ffffff14, transparent 43%, #37120f35),
-                  radial-gradient(#15080616 .55px, transparent .85px),
-                  var(--letter-red);
-      background-size: auto, 4px 4px, auto;
-      box-shadow: inset 0 0 14px #2d0f0c4a, inset 0 0 0 1px #e0ad9960, 0 8px 18px #3a120f70;
-      will-change: transform;
-    }
-    .letter-flap::before {
-      content: "";
-      position: absolute;
-      inset: 12px;
-      border: 1px solid #f0b4a33d;
-      border-radius: inherit;
-      box-shadow: 0 1px 1px #30110c77, inset 0 1px 1px #edb5a130;
-    }
-    .letter-flap::after {
-      content: "❦";
-      position: absolute;
-      color: #a95348;
-      font: 62px/1 Georgia, serif;
-      text-shadow: 1px 2px 1px #4e231f8c, -1px -1px 1px #e99c8055;
-      pointer-events: none;
-    }
-    .letter-flap.is-top {
-      inset: -6px -7px auto;
-      height: 53%;
-      border-radius: 0 0 48% 48% / 0 0 39% 39%;
-      transform-origin: center top;
-      animation: letter-flap-top var(--letter-total) cubic-bezier(.22,.72,.24,1) both;
-      z-index: 6;
-    }
-    .letter-flap.is-top::after { left: 50%; bottom: 33px; transform: translateX(-50%) rotate(180deg); }
-    .letter-flap.is-bottom {
-      inset: auto -7px -6px;
-      height: 53%;
-      border-radius: 48% 48% 0 0 / 39% 39% 0 0;
-      transform-origin: center bottom;
-      animation: letter-flap-bottom var(--letter-total) cubic-bezier(.22,.72,.24,1) both;
-      z-index: 6;
-    }
-    .letter-flap.is-bottom::after { left: 50%; top: 33px; transform: translateX(-50%); }
-    .letter-flap.is-left,
-    .letter-flap.is-right {
-      top: -4%;
-      height: 108%;
-      width: 55%;
+      left: -1px;
+      right: -1px;
+      height: calc(50% + .5px);
       z-index: 5;
-      background-color: var(--letter-dark);
+      background: linear-gradient(110deg, #ffffff28, #d8d1ba20 65%, #fff3), var(--vellum-color);
+      -webkit-backdrop-filter: blur(var(--vellum-blur));
+      backdrop-filter: blur(var(--vellum-blur));
+      will-change: transform, clip-path;
+      overflow: hidden;
     }
-    .letter-flap.is-left {
-      left: -4%;
-      border-radius: 0 78% 78% 0 / 0 48% 48% 0;
-      animation: letter-flap-left var(--letter-total) cubic-bezier(.22,.72,.24,1) both;
+    .letter-vellum::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(92deg, #7f715209 0 1px, transparent 1px 4px);
+      opacity: .45;
     }
-    .letter-flap.is-right {
-      right: -4%;
-      border-radius: 78% 0 0 78% / 48% 0 0 48%;
-      animation: letter-flap-right var(--letter-total) cubic-bezier(.22,.72,.24,1) both;
+    .letter-vellum::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 35px;
+      opacity: .13;
+      background: linear-gradient(0deg, #8c7b5d55, #fff4 42%, transparent);
     }
-    .letter-flap.is-left::after { right: 23px; top: 50%; transform: translateY(-50%) rotate(90deg); font-size: 44px; }
-    .letter-flap.is-right::after { left: 23px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 44px; }
-    /* [수정] 0~15% 닫힌 종이, 15~51% 열림, 51~78% 이름 유지, 마지막에 페이드아웃. */
-    @keyframes letter-flap-top {
-      0%, 15% { transform: translate3d(0,0,0); }
-      51%, 100% { transform: translate3d(0,-108%,0); }
+    .letter-vellum.is-top {
+      top: 0;
+      border-bottom: 1px solid #7b6e5666;
+      transform-origin: right top;
+      animation: letter-vellum-top var(--letter-total) cubic-bezier(.32,.04,.22,1) both;
     }
-    @keyframes letter-flap-bottom {
-      0%, 15% { transform: translate3d(0,0,0); }
-      51%, 100% { transform: translate3d(0,108%,0); }
+    .letter-vellum.is-top::after { bottom: 0; }
+    .letter-vellum.is-bottom {
+      bottom: 0;
+      border-top: 1px solid #fff9;
+      transform-origin: left bottom;
+      animation: letter-vellum-bottom var(--letter-total) cubic-bezier(.32,.04,.22,1) both;
     }
-    @keyframes letter-flap-left {
-      0%, 18% { transform: translate3d(0,0,0); }
-      51%, 100% { transform: translate3d(-108%,0,0); }
+    .letter-vellum.is-bottom::after { top: 0; transform: rotate(180deg); }
+    /* [수정] 중앙의 작은 종이 봉인. 기존 레드 프레임과 어울리는 하트 레터링. */
+    .letter-seal {
+      z-index: 7;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 106px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      color: var(--letter-ink);
+      font: 400 26px/1 Georgia, serif;
+      letter-spacing: -.12em;
+      padding-right: .12em;
+      border: 1px solid #baa78b55;
+      border-radius: 1px 2px 2px 1px;
+      box-shadow: 1px 5px 12px #594c3855;
+      background: linear-gradient(100deg, #fff6, transparent 42%, #a7916f1c), var(--letter-tape);
+      transform-origin: 78% 48%;
+      animation: letter-seal-release var(--letter-total) cubic-bezier(.22,.62,.3,1) both;
     }
-    @keyframes letter-flap-right {
-      0%, 18% { transform: translate3d(0,0,0); }
-      51%, 100% { transform: translate3d(108%,0,0); }
+    .letter-seal::before {
+      content: "♡♡"; /* [수정] 글자가 아닌 두 개의 작은 하트 장식. 비우려면 "" */
     }
-    @keyframes letter-card-reveal {
-      0%, 20% { opacity: 0; }
-      50%, 100% { opacity: 1; }
+    .letter-seal::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border: 1px solid #fff4;
     }
-    @keyframes letter-intro-exit {
-      0%, 78% { opacity: 1; }
-      100% { opacity: 0; }
+    /* [수정] 전체 시간을 기준으로 한 오프닝 타이밍.
+       0~10% 닫힘 / 10~28% 봉인 풀림 / 25~65% 위쪽 종이 열림 /
+       48~100% 아래쪽 종이 열림. 이름 카드에서 멈추는 구간 없이 메인으로 이어집니다. */
+    @keyframes letter-seal-release {
+      0%, 10% { opacity: 1; transform: translate3d(-50%,-50%,0) rotate(-7deg); }
+      19% { opacity: 1; transform: translate3d(-38%,-62%,0) rotate(-19deg) skewY(9deg) scaleX(.88); }
+      28%, 100% { opacity: 0; transform: translate3d(18%,-160%,0) rotate(-37deg) scale(.75); }
+    }
+    @keyframes letter-vellum-top {
+      0%, 25% { transform: translate3d(0,0,0) rotate(0); clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+      43% { transform: translate3d(0,-14%,0) rotate(2.5deg); clip-path: polygon(0 0,100% 0,100% 90%,0 100%); }
+      65%, 100% { transform: translate3d(0,calc(-120% - 36px),0) rotate(-4deg); clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+    }
+    @keyframes letter-vellum-bottom {
+      0%, 48% { transform: translate3d(0,0,0) rotate(0); clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+      70% { transform: translate3d(0,16%,0) rotate(2.5deg); clip-path: polygon(0 0,100% 12%,100% 100%,0 100%); }
+      100% { transform: translate3d(0,calc(120% + 36px),0) rotate(4deg); clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
     }
     /* [수정] 페이지를 보는 동안 작은 꽃가루. 기존 동작은 그대로 유지합니다. */
     .wedding-pollen-layer {
@@ -320,7 +237,7 @@
   let introLayer = null;
   let pollenLayer = null;
   let introTimer = null;
-  const sessionKey = "wedding-letter-intro-seokhyun-jieun-2027-v1";
+  const sessionKey = "wedding-letter-intro-seokhyun-jieun-2027-v3-vellum-direct";
   const inputSelector = "textarea, input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), [contenteditable=true]";
 
   function newLayer(className) {
@@ -389,32 +306,18 @@
   }
   function startWelcome() {
     // [수정] config.js의 entrance.introDurationMs로 시간을 별도 지정할 수 있습니다.
-    const total = Math.max(1600, Math.min(6500, Number(settings.introDurationMs ?? INTRO.durationMs) || 3200));
-    const wedding = window.WEDDING || {};
-    const groom = wedding.groom?.en || INTRO.nameFallback[0];
-    const bride = wedding.bride?.en || INTRO.nameFallback[1];
-    const rawDate = wedding.event?.date;
-    const date = typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
-      ? rawDate.replace(/-/g, ".") : INTRO.dateFallback;
+    const total = Math.max(1600, Math.min(6500, Number(settings.introDurationMs ?? INTRO.durationMs) || 2400));
     introLayer = newLayer("wedding-letter-intro");
     introLayer.style.setProperty("--letter-total", total + "ms");
     const stage = make("div", "letter-stage");
-    const border = make("div", "letter-card-border");
-    const center = make("div", "letter-center");
-    const names = make("div", "letter-names");
-    names.append(make("span", "", groom), make("span", "letter-amp", "&"), make("span", "", bride));
-    center.append(
-      make("p", "letter-kicker", INTRO.title),
-      names,
-      make("div", "letter-divider"),
-      make("p", "letter-date", date)
-    );
-    stage.append(border, center);
-    for (const direction of ["left", "right", "top", "bottom"]) {
-      stage.append(make("div", "letter-flap is-" + direction));
-    }
+    const upper = make("div", "letter-vellum is-top");
+    const lower = make("div", "letter-vellum is-bottom");
+    const seal = make("div", "letter-seal");
+    stage.append(upper, lower, seal);
     introLayer.append(stage);
     document.body.append(introLayer);
+    // [기능] 아래 종이가 완전히 열리는 순간 레이어를 제거. 타이머는 브라우저별 이벤트 누락 대비.
+    lower.addEventListener("animationend", finishWelcome, { once: true });
     introTimer = setTimeout(finishWelcome, total + 80);
     window.addEventListener("pointerdown", finishWelcome, { passive: true, once: true });
     window.addEventListener("scroll", onScroll, { passive: true });
