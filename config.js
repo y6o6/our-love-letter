@@ -49,7 +49,7 @@ window.WEDDING = {
 
   // 4) 메인 이미지: images 폴더에 파일을 넣고 아래 경로만 변경하세요.
   cover: {
-    src: "images/portrait.webp",
+    src: "images/img_06.JPG",
     alt: "함께 촬영한 웨딩 사진",
     position: "50% 45%", // [수정] 타원 프레임에서 사진 중심 위치
   },
@@ -58,7 +58,7 @@ window.WEDDING = {
   // src: ""이면 해당 자리에는 임시 빈 프레임만 남습니다. position은 사진의 잘리는 중심(예: "50% 35%").
   // 기존 웨딩 촬영본 2장은 임시 사진이며 다른 사진으로 바꾸셔도 됩니다.
   photos: {
-    feature:    { src: "images/cover.webp",  position: "50% 48%" },
+    feature:    { src: "images/cover.jpg",  position: "50% 48%" },
     envelope:   { src: "images/portrait.webp",  position: "50% 45%" },
     closing:    { src: "images/closing.png",  position: "50% 50%" },
   },
@@ -82,8 +82,8 @@ window.WEDDING = {
     { src: "images/img_04.JPG", thumb: "images/thumbs/img_04.webp" },
     { src: "images/img_05.JPG", thumb: "images/thumbs/img_05.webp" },
     { src: "images/img_06.JPG", thumb: "images/thumbs/img_06.webp" },
-    { src: "images/img_07.JPG", thumb: "images/thumbs/img_07.webp" },
-    { src: "images/img_08.JPG", thumb: "images/thumbs/img_08.webp" },
+    // { src: "images/img_07.JPG", thumb: "images/thumbs/img_07.webp" },
+    // { src: "images/img_08.JPG", thumb: "images/thumbs/img_08.webp" },
     { src: "images/img_09.JPG", thumb: "images/thumbs/img_09.webp" },
     { src: "images/img_10.JPG", thumb: "images/thumbs/img_10.webp" },
     { src: "images/img_11.JPG", thumb: "images/thumbs/img_11.webp" },

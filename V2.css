@@ -30,7 +30,7 @@
     /* 봉투 사진(사용 시): 흑백 */
     --closing-photo-filter: var(--photo-tone-bw);
     /* 마지막 사진: 흑백 */
-    --cover-photo-zoom: 1.4;
+    --cover-photo-zoom: 1;
     /* [수정] 메인 사진 확대 비율. 1은 원본 크롭. */
     --cover-photo-origin: 62% 100%;
     /* [수정] 가로 %를 높이면 인물이 화면에서 왼쪽으로 이동합니다(확대 시). */

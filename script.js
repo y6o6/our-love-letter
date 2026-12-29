@@ -477,7 +477,22 @@ $("#prevPhoto").addEventListener("click", () => showPhoto(selected - 1));
 $("#nextPhoto").addEventListener("click", () => showPhoto(selected + 1));
 lightbox.addEventListener("close", () => {
   document.body.classList.remove("lightbox-open");
-  lastGalleryButton?.focus();
+
+  // 갤러리에 남아 있는 포커스 제거
+  if (galleryGrid.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+
+  // 자동 롤링 정지 상태 초기화
+  keyboardFocused = false;
+  hovered = false;
+  manualUntil = 0;
+  animationTime = null;
+
+  // 드래그 상태 초기화
+  lanes.forEach(lane => {
+    lane.drag = null;
+  });
 });
 lightbox.addEventListener("keydown", event => {
   if (event.key === "ArrowLeft") showPhoto(selected - 1);
@@ -572,7 +587,7 @@ function renderAccounts(container, accounts) {
     button.disabled = !actualNumber;
     button.setAttribute("aria-label", label.textContent + " 계좌번호 복사");
     // 계좌번호만 복사합니다. (은행명/예금주 제외)
-    button.addEventListener("click", () => copyText(actualNumber, "계좌번호를 복사했어요."));
+    button.addEventListener("click", () => copyText(account.bank + " " + actualNumber, "은행명과 계좌번호를 복사했어요."));
     row.append(info, button);
     container.append(row);
   });
