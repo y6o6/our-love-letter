@@ -1,6 +1,6 @@
 "use strict";
 /* =====================================================================
-   OUR LOVE LETTER — V2 종이 봉인 벗기기 · 대각선 접힘 + 꽃가루
+   OUR LOVE LETTER — V2 부드러운 트레이싱지 컬 · 봉인 벗기기 + 꽃가루
    [사용] PC 애니메이션 공통 설정은 아래 MOTION에서 변경하세요.
    [수정] 입장 재생 여부/반복: config.js entrance 설정. 시간: 아래 INTRO.
    [수정] 트레이싱지 색/투명도/타이밍: 아래 전용 CSS. 꽃가루: 아래 POLLEN.
@@ -39,12 +39,18 @@
 
   // [수정] 텍스트 카드 없이 메인 위에 반투명 종이만 표시합니다.
   const INTRO = {
-    durationMs: 4200, // [수정] 종이 봉인부터 메인이 완전히 열리는 시간(ms). 3500~5000 권장.
-    // [수정] 길이를 0~1 사이 비율로 지정합니다. 위쪽을 먼저, 아래쪽을 나중에 엽니다.
-    topStart: .245, topEnd: .53,
-    bottomStart: .56, bottomEnd: 1,
-    foldWidth: .105, // [수정] 접히는 종이 뒷면의 최대 폭 (종이 높이 대비 비율).
-    cornerLag: .23, // [수정] 좌우 모서리가 열리는 시차. 클수록 대각선으로 열립니다.
+    durationMs: 4200, // [수정] 인트로 전체 시간(ms). 3800~5000 권장.
+    // [수정] 전체 시간에 대한 각 동작의 시작/종료 비율 (0~1).
+    sealStart: .075, sealPeelEnd: .205, sealExitStart: .182, sealExitEnd: .275,
+    topStart: .258, topEnd: .575,
+    bottomStart: .605, bottomEnd: 1,
+    cornerLead: .235, // [수정] 두 모서리의 열리는 시차. 값이 클수록 비스듬한 곡선.
+    curlWidth: .09, // [수정] 종이 뒤집힌 부분의 최대 너비(종이 높이 대비).
+    paperOpacity: .86, // [수정] 반투명 종이 불투명도: .65~.95.
+    paperLight: "#f0eee4", // [수정] 트레이싱지 밝은 색.
+    paperShade: "#dedbd0", // [수정] 트레이싱지 그늘색.
+    sealColor: "#f4efe4", // [수정] 봉인 스티커 색.
+    sealInk: "#943e37", // [수정] 봉인 작은 하트의 색.
   };
 
   // [수정] 청첩장 페이지를 보는 동안 계속 흩날리는 작은 꽃잎/꽃가루.
@@ -77,16 +83,10 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    /* [수정] 실제 메인 화면 위에 반투명 트레이싱지만 얹습니다. */
+    /* [기능] SVG 벡터 한 장으로 반투명 종이 및 접힌 곡면을 표현합니다.
+       매 프레임 backdrop-filter 및 레이아웃 계산을 하지 않아 모바일 부담을 줄입니다. */
     .wedding-letter-intro {
       z-index: 850;
-      --letter-ink: var(--frame-deep, #943e37);
-      --letter-tape: #f2e8da; /* [수정] 봉인 스티커 색 */
-      --vellum-color: rgba(239, 235, 221, .83); /* [수정] 종이 투명도 */
-      --vellum-blur: 3px; /* [수정] 종이 뒤 메인이 비치는 정도 */
-      --fold-light: #f7f1e5;
-      --fold-mid: #ddd4c0;
-      --fold-shadow: #66574280;
       background: transparent;
       display: grid;
       place-items: center;
@@ -97,113 +97,16 @@
       height: 100%;
       overflow: hidden;
       background: transparent;
-      color: var(--letter-ink);
+      contain: layout paint;
     }
-    /* [기능] 실제 사진을 가리던 면과 접혀 반사된 뒷면, 접힘 그림자를 별도로 움직입니다.
-       종이의 바깥쪽 상/하단은 고정되고 대각선 접힘선만 진행합니다. */
-    .letter-vellum {
+    .wedding-letter-intro .letter-art {
+      display: block;
       position: absolute;
-      left: 0;
-      right: 0;
-      height: 50%;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      z-index: 5;
-    }
-    .letter-vellum.is-top { top: 0; }
-    .letter-vellum.is-bottom { bottom: 0; }
-    .letter-sheet-front {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(112deg, #ffffff32, #d8d1ba19 65%, #fff3), var(--vellum-color);
-      -webkit-backdrop-filter: blur(var(--vellum-blur));
-      backdrop-filter: blur(var(--vellum-blur));
-      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-      -webkit-clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-      will-change: clip-path;
-    }
-    .letter-sheet-front::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: repeating-linear-gradient(92deg, #7f715209 0 1px, transparent 1px 4px);
-      opacity: .45;
-    }
-    .is-top .letter-sheet-front { box-shadow: inset 0 -1px #867c6399; }
-    .is-bottom .letter-sheet-front { box-shadow: inset 0 1px #fff9; }
-    /* [수정] 접히는 종이 뒷면과 접힌 끝의 그림자 색상. 접힘 방향과 길이는 JS에서 계산. */
-    .letter-fold, .letter-fold-shadow {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 0;
-      height: 0;
-      transform-origin: 0 0;
-      visibility: hidden;
-      will-change: transform;
       pointer-events: none;
-    }
-    .letter-fold {
-      background: linear-gradient(to bottom, #faf5e500 0%, var(--fold-light) 14%,
-        #f9f3e9 52%, var(--fold-mid) 89%, #f8f3e9 100%);
-      box-shadow: 0 -1px 4px #72634942;
-      opacity: .93;
-    }
-    .letter-fold-shadow {
-      background: linear-gradient(to bottom, var(--fold-shadow), #7763452a 36%, transparent 100%);
-      opacity: .55;
-    }
-    .is-bottom .letter-fold {
-      background: linear-gradient(to top, #faf5e500 0%, var(--fold-light) 14%,
-        #f9f3e9 52%, var(--fold-mid) 89%, #f8f3e9 100%);
-      box-shadow: 0 1px 4px #72634942;
-    }
-    .is-bottom .letter-fold-shadow {
-      background: linear-gradient(to top, var(--fold-shadow), #7763452a 36%, transparent 100%);
-    }
-    /* [수정] 중앙 스티커: 앞뒷면을 따로 그려 실제 종이 봉인이 벗겨지는 느낌을 냅니다.
-       스티커만 있고 별도의 인트로 문구는 표시하지 않습니다. */
-    .letter-seal {
-      z-index: 7;
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: clamp(78px, 24vw, 106px);
-      height: 42px;
-      transform-style: preserve-3d;
-      -webkit-transform-style: preserve-3d;
-      transform-origin: 89% 48%;
-      animation: letter-seal-release var(--letter-total) linear both;
-    }
-    .letter-seal::before, .letter-seal::after {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      border: 1px solid #bba78b55;
-      border-radius: 1px 2px 2px 1px;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
-    }
-    .letter-seal::before {
-      content: "♡♡"; /* [수정] 작은 하트 장식. 없애려면 "" */
-      color: var(--letter-ink);
-      font: 400 22px/1 Georgia, serif;
-      letter-spacing: -.10em;
-      box-shadow: 1px 3px 10px #594c3855;
-      background: linear-gradient(106deg,#fff8,transparent 60%,#ad997326), var(--letter-tape);
-    }
-    .letter-seal::after {
-      content: "";
-      transform: rotateY(180deg);
-      background: linear-gradient(115deg, #daccb8, #f8f1e3 40%, #e3d7c3);
-      box-shadow: -1px 4px 8px #594c3842;
-    }
-    @keyframes letter-seal-release {
-      0%, 9% { opacity: 1; transform: translate3d(-50%,-50%,0) perspective(500px) rotate(-7deg) rotateY(0deg); }
-      15% { opacity: 1; transform: translate3d(-50%,-50%,0) perspective(500px) rotate(-13deg) rotateY(-70deg); }
-      20% { opacity: 1; transform: translate3d(-35%,-55%,0) perspective(500px) rotate(-15deg) rotateY(-164deg); }
-      23% { opacity: .9; transform: translate3d(18%,-68%,0) perspective(500px) rotate(-22deg) rotateY(-172deg); }
-      26%, 100% { opacity: 0; transform: translate3d(105%,-100%,0) perspective(500px) rotate(-25deg) rotateY(-178deg); }
     }
     /* [수정] 페이지를 보는 동안 작은 꽃가루. 기존 동작은 그대로 유지합니다. */
     .wedding-pollen-layer {
@@ -258,7 +161,8 @@
   let pollenLayer = null;
   let introTimer = null;
   let introFrame = null;
-  const sessionKey = "wedding-letter-intro-seokhyun-jieun-2027-v4-paperfold";
+  let introResize = null;
+  const sessionKey = "wedding-letter-intro-seokhyun-jieun-2027-v5-softcurl";
   const inputSelector = "textarea, input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), [contenteditable=true]";
 
   function newLayer(className) {
@@ -312,6 +216,10 @@
     clearTimeout(introTimer);
     if (introFrame !== null) cancelAnimationFrame(introFrame);
     introFrame = null;
+    if (introResize) introResize.disconnect();
+    introResize = null;
+    window.removeEventListener("resize", onIntroResize);
+    onIntroResize = null;
     introLayer.remove();
     introLayer = null;
     window.removeEventListener("pointerdown", finishWelcome);
@@ -327,100 +235,212 @@
     if (content != null) node.textContent = content;
     return node;
   }
-  // [기능] 양 끝의 움직임에 시차를 두어 종이가 실제로 대각선으로 접히는 듯 보입니다.
+  /* ====================================================================
+     [수정] 페이퍼 컬: 포물선에 가까운 베지어 접힘, 곡면의 뒷면, 움직이는 봉인
+     0~1의 시간만 계산하여 60Hz/120Hz 디스플레이의 프레임 속도를 그대로 사용합니다.
+     실제 메인 화면과 음악·갤러리 등은 건드리지 않습니다.
+     ==================================================================== */
   const clamp01 = x => Math.min(1, Math.max(0, x));
   const ease = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
-  function createSheet(side) {
-    const panel = make("div", "letter-vellum is-" + side);
-    const front = make("div", "letter-sheet-front");
-    const shadow = make("div", "letter-fold-shadow");
-    const fold = make("div", "letter-fold");
-    panel.append(shadow, front, fold);
-    return { panel, front, shadow, fold };
+  const section = (t, a, b) => clamp01((t - a) / Math.max(.001, b - a));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const fmt = v => Number(v.toFixed(3));
+  const NS = "http://www.w3.org/2000/svg";
+  let onIntroResize = null;
+  function attrs(el, values) {
+    for (const [key, value] of Object.entries(values)) el.setAttribute(key, value);
+    return el;
   }
-  // [기능] 접힘선의 기울기에서 반투명 종이 면, 뒷면 및 바닥 그림자를 함께 계산합니다.
-  // 실제 화면마다 너비와 높이가 다르므로 픽셀 치수를 매번 기기에 맞춰 적용합니다.
-  function paintFold(sheet, progress, top, width, height) {
-    const p = clamp01(progress);
-    if (p <= 0) return;
-    if (p >= 1) { sheet.panel.style.visibility = "hidden"; return; }
-    const lag = Math.min(.45, Math.max(0, INTRO.cornerLag));
-    const lead = ease(p / (1 - lag));
-    const follow = ease((p - lag) / (1 - lag));
-    // 위쪽: 오른쪽 모서리부터 위로. 아래쪽: 왼쪽 모서리부터 아래로.
-    const left = height * (top ? 1 - follow : lead);
-    const right = height * (top ? 1 - lead : follow);
-    const clip = top
-      ? `polygon(0 0, 100% 0, 100% ${right}px, 0 ${left}px)`
-      : `polygon(0 ${left}px, 100% ${right}px, 100% 100%, 0 100%)`;
-    sheet.front.style.clipPath = clip;
-    sheet.front.style.webkitClipPath = clip;
+  function svgEl(name, values = {}, parent) {
+    const el = attrs(document.createElementNS(NS, name), values);
+    if (parent) parent.append(el);
+    return el;
+  }
+  function gradient(defs, id, stops, fields = {}) {
+    const el = svgEl("linearGradient", { id, x1: "0%", y1: "0%", x2: "0%", y2: "100%", ...fields }, defs);
+    for (const [offset, color, opacity] of stops)
+      svgEl("stop", { offset, "stop-color": color, "stop-opacity": opacity }, el);
+    return el;
+  }
+  function createArt(stage) {
+    const svg = svgEl("svg", { class: "letter-art", xmlns: NS, "aria-hidden": "true",
+      preserveAspectRatio: "none", focusable: "false" }, stage);
+    const defs = svgEl("defs", {}, svg);
+    const op = clamp01(INTRO.paperOpacity);
+    gradient(defs, "wlc-paper", [[0, INTRO.paperShade, op], [.37, INTRO.paperLight, op],
+      [.76, INTRO.paperLight, op], [1, INTRO.paperShade, op]], { x1: "5%", x2: "95%" });
+    // [수정] 종이 섬유감은 아주 연한 벡터 패턴 (이미지 및 고비용 블러 효과 없음).
+    const grain = svgEl("pattern", { id: "wlc-grain", width: 7, height: 13, patternUnits: "userSpaceOnUse" }, defs);
+    svgEl("path", { d: "M1.1 0 l.2 6 M4.2 4 l-.2 8 M6 1 l-.1 3", stroke: "#71695a",
+      "stroke-width": ".35", opacity: ".12", fill: "none" }, grain);
+    svgEl("path", { d: "M2.6 7 l.1 4 M5.2 0 l.2 6", stroke: "#ffffff",
+      "stroke-width": ".45", opacity: ".3", fill: "none" }, grain);
 
-    // 접힘선과 나란히 자연스러운 곡면/뒷면과 좁은 그림자를 표시합니다.
-    const angle = Math.atan2(right - left, width);
-    const length = Math.hypot(width, right - left);
-    const sweep = Math.pow(Math.sin(Math.PI * p), .72);
-    const band = Math.min(66, height * INTRO.foldWidth) * sweep;
-    const shadow = Math.min(18, band * .31);
-    const pad = Math.max(24, band * 2);
-    const startX = -pad * Math.cos(angle);
-    const startY = left - pad * Math.sin(angle);
-    const axis = `translate3d(${startX}px,${startY}px,0) rotate(${angle}rad)`;
-    function strip(node, thickness, offset) {
-      node.style.visibility = thickness > .4 ? "visible" : "hidden";
-      node.style.width = (length + 2 * pad) + "px";
-      node.style.height = thickness + "px";
-      node.style.transform = axis + ` translateY(${offset}px)`;
+    // [수정] 실제 반투명 종이의 부드러운 접힘 뒷면 색상.
+    for (const [name, reverse] of [["upper", false], ["lower", true]]) {
+      gradient(defs, "wlc-curl-" + name, [[0, "#f3efe5", .36], [.37, "#e6e1d5", .53],
+        [.8, "#b5afa0", .36], [1, "#8f887b", .18]],
+        { x1: "0%", x2: "0%", y1: reverse ? "100%" : "0%", y2: reverse ? "0%" : "100%" });
     }
-    strip(sheet.fold, band, top ? -band : 0);
-    strip(sheet.shadow, shadow, top ? 0 : -shadow);
+    gradient(defs, "wlc-seal-front", [[0, "#f9f7ef", 1], [.48, INTRO.sealColor, 1], [1, "#ddd8c9", 1]],
+      { x1: "0%", x2: "100%", y1: "10%", y2: "90%" });
+    gradient(defs, "wlc-seal-back", [[0, "#d1cbbd", 1], [.32, "#eeeade", 1],
+      [.75, "#f8f5ec", 1], [1, "#d7d1c2", 1]], { x1: "0%", x2: "100%", y1: "0%", y2: "5%" });
+    const rad = svgEl("radialGradient", { id: "wlc-seal-shadow" }, defs);
+    for (const [offset, opacity] of [[0,.25],[.55,.13],[1,0]])
+      svgEl("stop", {offset, "stop-color":"#574e40", "stop-opacity":opacity}, rad);
+    const printClip = svgEl("clipPath", { id: "wlc-stamp-clip" }, defs);
+    const stampClipRect = svgEl("rect", {}, printClip);
+    function sheet(name) {
+      const group = svgEl("g", { class: "letter-vellum " + name }, svg);
+      // 펼쳐진 쪽에 올라오는 아주 부드러운 겹침 그림자. 하드한 검은 테두리는 넣지 않습니다.
+      const shadeOuter = svgEl("path", { fill:"#766d5f", opacity:".045" }, group);
+      const shadeInner = svgEl("path", { fill:"#766d5f", opacity:".075" }, group);
+      const curl = svgEl("path", { fill:"url(#wlc-curl-" + name + ")" }, group);
+      const front = svgEl("path", { fill:"url(#wlc-paper)" }, group);
+      const fibers = svgEl("path", { fill:"url(#wlc-grain)" }, group);
+      return { group, shadeOuter, shadeInner, curl, front, fibers, last:-1 };
+    }
+    const upper = sheet("upper");
+    const lower = sheet("lower");
+    const seam = svgEl("path", { fill:"none", stroke:"#827a6c", "stroke-width":".65", opacity:".52" }, svg);
+    const seal = svgEl("g", { class:"letter-seal" }, svg);
+    const sealShadow = svgEl("ellipse", {fill:"url(#wlc-seal-shadow)"}, seal);
+    const front = svgEl("path", {fill:"url(#wlc-seal-front)", stroke:"#c4bfb1", "stroke-width":".4"}, seal);
+    const stamp = svgEl("g", {fill:"none", stroke:INTRO.sealInk, "stroke-width":"1.05", "stroke-linecap":"round",
+      "stroke-linejoin":"round", "clip-path":"url(#wlc-stamp-clip)"}, seal);
+    // [수정] 글자 없이 작은 선형 하트만 사용. 아래 두 경로를 제거하면 빈 스티커가 됩니다.
+    svgEl("path",{d:"M-5 3 C-15 -4 -13 -10 -8 -10 C-5 -10 -3 -8 -2 -6 C0 -10 5 -11 7 -7 C10 -3 4 2 -2 7 Z"},stamp);
+    svgEl("path",{d:"M5 4 C8 -1 12 0 13 3 C16 0 20 2 19 5 C18 9 13 11 10 13 C9 10 6 7 5 4 Z"},stamp);
+    const back = svgEl("path", {fill:"url(#wlc-seal-back)", stroke:"#c9c4b7", "stroke-width":".35"}, seal);
+    return {svg, upper, lower, seam, seal, sealShadow, sealFront:front, sealBack:back, stampClipRect};
+  }
+  // [기능] 부드러운 곡선의 앞면, 얇은 뒷면 곡면, 그림자 모양을 생성합니다.
+  // 뒷면의 폭은 모서리 쪽만 넓어졌다가 사라지므로 고정된 일자 띠처럼 보이지 않습니다.
+  function edgePath(left, right, w, top) {
+    const c1 = mix(left,right,top ? .08 : .58);
+    const c2 = mix(left,right,top ? .44 : .97);
+    return [left, c1, c2, right];
+  }
+  function curve(y, w, reverse = false) {
+    if (!reverse) return `C ${fmt(w*.34)} ${fmt(y[1])} ${fmt(w*.72)} ${fmt(y[2])} ${fmt(w)} ${fmt(y[3])}`;
+    return `C ${fmt(w*.72)} ${fmt(y[2])} ${fmt(w*.34)} ${fmt(y[1])} 0 ${fmt(y[0])}`;
+  }
+  function ribbon(y, y2, w) {
+    return `M 0 ${fmt(y[0])} ${curve(y,w)} L ${fmt(w)} ${fmt(y2[3])} ${curve(y2,w,true)} Z`;
+  }
+  function paintSheet(sheet, p, top, w, h) {
+    // 펼쳐지지 않은 구간/완료 구간의 불필요한 DOM 갱신을 피합니다.
+    if (sheet.last === p) return;
+    sheet.last = p;
+    if (p >= 1) { attrs(sheet.group,{visibility:"hidden"}); return; }
+    attrs(sheet.group,{visibility:"visible"});
+    const mid = h * .5;
+    const t = ease(p);
+    // 시작/끝에서 속도가 0이 되며, 두 끝의 속도 차이도 연속적으로 변합니다.
+    const delta = 4 * t * (1-t) * Math.max(0, Math.min(.24, INTRO.cornerLead));
+    const lead = t+delta, trail=t-delta;
+    const move = mid + Math.min(64, mid*.15);
+    const left = top ? mid-move*trail : mid+move*lead;
+    const right = top ? mid-move*lead : mid+move*trail;
+    const y = edgePath(left,right,w,top);
+    const body = `M 0 ${fmt(y[0])} ${curve(y,w)} V ${top ? 0 : fmt(h)} H 0 Z`;
+    attrs(sheet.front,{d:body});
+    attrs(sheet.fibers,{d:body});
+    const bend = Math.min(57, mid * INTRO.curlWidth) * Math.pow(Math.sin(Math.PI*p),1.4);
+    const dir = top ? 1 : -1;
+    const weights = top ? [.025,.09,.66,1] : [1,.68,.10,.025];
+    // y2는 접혀 뒤집힌 종이의 바깥쪽 곡선. 접힘 양끝은 폭이 다릅니다.
+    const y2 = y.map((v,i)=>v+dir*bend*weights[i]);
+    const out = y2.map((v,i)=>v+dir*bend*.35*weights[i]);
+    const inner = y2.map((v,i)=>v+dir*bend*.14*weights[i]);
+    attrs(sheet.curl,{d:ribbon(y,y2,w)});
+    attrs(sheet.shadeOuter,{d:ribbon(y2,out,w)});
+    attrs(sheet.shadeInner,{d:ribbon(y2,inner,w)});
+  }
+
+  // [기능] 스티커의 왼쪽 가장자리가 말리며 앞면이 뒷면으로 바뀌는 원통형 종이 컬.
+  // 원래 너비를 유지하면서 펼쳐진 부분과 돌아간 부분을 각각 투영합니다.
+  function paintSeal(a, t, w, h) {
+    const peel = ease(section(t,INTRO.sealStart,INTRO.sealPeelEnd));
+    const exit = ease(section(t,INTRO.sealExitStart,INTRO.sealExitEnd));
+    if (exit >= 1) { attrs(a.seal,{visibility:"hidden"}); return; }
+    const sw=Math.min(112,w*.35), sh=sw*.37;
+    const fold=-sw/2+sw*peel, radius=Math.max(1,Math.min(sw*.12,sw*peel*.36));
+    function point(u, v) {
+      const d = Math.max(0,fold-u);
+      let x=u, z=0;
+      if(d>0) {
+        const angle=Math.min(Math.PI,d/radius), excess=Math.max(0,d-Math.PI*radius);
+        x=fold-radius*Math.sin(angle)+excess*.88;
+        z=radius*(1-Math.cos(angle))+excess*.14;
+      }
+      const perspective=1+z*.002;
+      return [fmt(x*perspective),fmt(v*perspective-z*.32)];
+    }
+    const dividing = Math.max(-sw/2,fold-Math.PI*radius*.5);
+    function face(from,to) {
+      if(to-from<.015) return "";
+      const n=18, points=[];
+      for(let i=0;i<=n;i++)points.push(point(mix(from,to,i/n),-sh/2));
+      for(let i=n;i>=0;i--)points.push(point(mix(from,to,i/n),sh/2));
+      return "M "+points.map(pt=>pt.join(" ")).join(" L ")+" Z";
+    }
+    attrs(a.seal,{visibility:"visible",opacity:fmt(1-Math.pow(exit,2.15)),
+      transform:`translate(${fmt(w*.5+exit*w*.76)} ${fmt(h*.5+exit*h*.17)}) rotate(${fmt(-7+exit*38)})`});
+    attrs(a.sealShadow,{cx:fmt(sw*peel*.3),cy:fmt(sh*.53+sw*peel*.06),rx:fmt(sw*.70),ry:fmt(sh*.72),
+      opacity:fmt(1-exit*.55)});
+    attrs(a.sealFront,{d:face(dividing,sw/2)});
+    attrs(a.stampClipRect,{x:fmt(fold),y:-sh,width:fmt(Math.max(0,sw/2-fold)),height:sh*2});
+    attrs(a.sealBack,{d:face(-sw/2,dividing)});
   }
   function startWelcome() {
-    // [수정] config.js의 entrance.introDurationMs가 있으면 그 시간이 우선 적용됩니다.
+    // [수정] config.js의 entrance.introDurationMs가 있으면 해당 값을 우선 사용.
     const total = Math.max(1800, Math.min(8000, Number(settings.introDurationMs ?? INTRO.durationMs) || INTRO.durationMs));
     introLayer = newLayer("wedding-letter-intro");
-    introLayer.style.setProperty("--letter-total", total + "ms");
     const stage = make("div", "letter-stage");
-    const upper = createSheet("top");
-    const lower = createSheet("bottom");
-    const seal = make("div", "letter-seal");
-    stage.append(upper.panel, lower.panel, seal);
     introLayer.append(stage);
     document.body.append(introLayer);
-
-    // [기능] 렌더링은 인트로 중에만 실행합니다. 끝나면 즉시 실제 화면만 남습니다.
-    // Safari 등 저사양 모바일의 부담을 줄이기 위해 초당 최대 약 40회 갱신합니다.
-    const useClip = !window.CSS?.supports ||
-      CSS.supports("clip-path", "polygon(0 0,100% 0,100% 100%)") ||
-      CSS.supports("-webkit-clip-path", "polygon(0 0,100% 0,100% 100%)");
-    const started = performance.now();
-    let lastFrame = -Infinity;
-    function frame(now) {
-      if (!introLayer) return;
-      const progress = clamp01((now - started) / total);
-      if (progress >= 1) { finishWelcome(); return; }
-      if (now - lastFrame >= 24) {
-        lastFrame = now;
-        const w = stage.clientWidth;
-        const h = stage.clientHeight / 2;
-        const topP = clamp01((progress - INTRO.topStart) / (INTRO.topEnd - INTRO.topStart));
-        const bottomP = clamp01((progress - INTRO.bottomStart) / (INTRO.bottomEnd - INTRO.bottomStart));
-        if (useClip && w && h) {
-          paintFold(upper, topP, true, w, h);
-          paintFold(lower, bottomP, false, w, h);
-        } else {
-          // [기능] clip-path를 지원하지 않는 아주 오래된 브라우저는 일반 열림으로 대체.
-          upper.panel.style.transform = `translateY(${-100 * ease(topP)}%)`;
-          lower.panel.style.transform = `translateY(${100 * ease(bottomP)}%)`;
-        }
-      }
-      introFrame = requestAnimationFrame(frame);
+    const art = createArt(stage);
+    let w=1,h=1,lastT=0;
+    function paint(t) {
+      const upper = section(t,INTRO.topStart,INTRO.topEnd);
+      const lower = section(t,INTRO.bottomStart,INTRO.bottomEnd);
+      paintSheet(art.upper,upper,true,w,h);
+      paintSheet(art.lower,lower,false,w,h);
+      // 봉인 아래 맞닿은 얇은 선도 종이가 움직이기 시작하면 스르르 사라집니다.
+      attrs(art.seam,{d:`M 0 ${fmt(h*.5)} H ${fmt(w)}`,opacity:fmt(.48*(1-ease(upper*5)))});
+      paintSeal(art,t,w,h);
     }
-    introFrame = requestAnimationFrame(frame);
-    introTimer = setTimeout(finishWelcome, total + 100);
-    window.addEventListener("pointerdown", finishWelcome, { passive: true, once: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("keydown", onEscape);
+    onIntroResize = () => {
+      if (!introLayer) return;
+      w = Math.max(1,stage.clientWidth);
+      h = Math.max(1,stage.clientHeight);
+      attrs(art.svg,{viewBox:`0 0 ${w} ${h}`});
+      art.upper.last=art.lower.last=-1;
+      paint(lastT);
+    };
+    onIntroResize(); // 첫 장면을 즉시 표시
+    if (typeof ResizeObserver !== "undefined") {
+      introResize = new ResizeObserver(onIntroResize);
+      introResize.observe(stage);
+    }
+    window.addEventListener("resize",onIntroResize,{passive:true});
+    // [기능] 디스플레이의 requestAnimationFrame 전 프레임을 사용합니다.
+    // 프레임 사이에 레이아웃 읽기, CSS blur 갱신이나 강제 40fps 제한이 없습니다.
+    const started=performance.now();
+    function frame(now) {
+      if(!introLayer)return;
+      lastT=clamp01((now-started)/total);
+      if(lastT>=1){ finishWelcome(); return; }
+      paint(lastT);
+      introFrame=requestAnimationFrame(frame);
+    }
+    introFrame=requestAnimationFrame(frame);
+    introTimer=setTimeout(finishWelcome,total+100);
+    window.addEventListener("pointerdown",finishWelcome,{passive:true,once:true});
+    window.addEventListener("scroll",onScroll,{passive:true});
+    document.addEventListener("keydown",onEscape);
   }
 
   // [기능] 백그라운드/입력 모드 등에서 꽃가루를 쉬게 하여 배터리와 가독성 보호.
