@@ -8,10 +8,10 @@ window.WEDDING = {
   groom: {
     en: "Seokhyun",
     ko: "유석현",
-    // 계좌 추가 예: { relation: "신랑 아버지", name: "성함", bank: "은행명", number: "실제 계좌번호" },
     accounts: [
       { relation: "신랑", name: "유석현", bank: "카카오뱅크", number: "3333-11-6340912" },
-      // 필요하면 위와 같은 형식으로 혼주 계좌를 추가하세요.
+      { relation: "혼주", name: "유재식", bank: "국민은행", number: "240240209305" },
+      { relation: "혼주", name: "이경화", bank: "농협", number: "13601415908" },
     ],
   },
   bride: {
@@ -19,6 +19,8 @@ window.WEDDING = {
     ko: "송지은",
     accounts: [
       { relation: "신부", name: "송지은", bank: "토스뱅크", number: "1000-4082-5172" },
+      { relation: "혼주", name: "송명선", bank: "", number: "" },
+      { relation: "혼주", name: "박은영", bank: "", number: "" },
     ],
   },
 
