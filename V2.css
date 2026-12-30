@@ -1129,3 +1129,96 @@ summary span {
     content: "♡";
     margin-right: 7px;
 }
+
+
+
+/* ===================================================================
+   OUR LOVE LETTER — 메인 사진 아래의 시 구절
+   [적용] 최신 V2.css에 통합 완료. 별도 CSS 연결 불필요.
+   [기능] 다른 사진, 지도, 음악, 인트로, 방명록은 건드리지 않습니다.
+   =================================================================== */
+
+.cover .cover-letter-poem {
+    grid-area: welcome; /* [기능] 기존 초대 문구의 자리를 사용. 날짜/장소는 유지. */
+    justify-self: stretch;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+
+    /* [수정] 시 구절 영역의 여백과 색 */
+    --poem-ink: var(--frame-ink, #2e2522);
+    --poem-accent: var(--frame-deep, #943e37);
+    --poem-rule: var(--frame-rule, #b99185);
+    --poem-muted: var(--frame-muted, #70615b);
+    --poem-serif: "Noto Serif KR", "Batang", "AppleMyungjo", serif;
+    margin: 0;
+    padding: 24px 2px 4px;
+    text-align: center;
+    color: var(--poem-ink);
+}
+
+/* [수정] 제목: 손편지의 작은 머리말 느낌 */
+.cover .cover-letter-poem__title {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 11px;
+    margin: 0 0 18px;
+    color: var(--poem-accent);
+    font-family: var(--poem-serif);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: .13em;
+}
+.cover .cover-letter-poem__title::before,
+.cover .cover-letter-poem__title::after {
+    content: "";
+    flex: 0 1 29px;
+    height: 1px;
+    background-color: var(--poem-rule);
+    opacity: .8;
+}
+
+/* [수정] 시 구절: 본문 크기 / 글꼴 / 행간 */
+.cover .cover-letter-poem__verse {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--poem-ink);
+    font-family: var(--poem-serif);
+    font-size: clamp(12px, 3.55vw, 13px);
+    font-weight: 400;
+    line-height: 2.1;
+    letter-spacing: -.025em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}
+.cover .cover-letter-poem__verse p {
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+}
+
+/* [수정] 시인 및 작품명 */
+.cover .cover-letter-poem__source {
+    display: block;
+    margin: 16px 0 0;
+    padding: 0;
+    color: var(--poem-muted);
+    font: 400 11px/1.5 "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    letter-spacing: .02em;
+}
+.cover .cover-letter-poem__source cite {
+    font-style: normal;
+}
+@media (min-width: 461px) {
+    .cover .cover-letter-poem { padding-top: 27px; }
+}
+@media (max-width: 340px) {
+    .cover .cover-letter-poem { padding-inline: 0; }
+    .cover .cover-letter-poem__title { margin-bottom: 15px; }
+}
