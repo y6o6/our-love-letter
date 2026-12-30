@@ -1081,3 +1081,51 @@ summary span {
         transition: none;
     }
 }
+
+
+
+/* ========================================
+   [수정] 카카오맵 커스텀 마커 디자인
+======================================== */
+
+.wedding-map-marker {
+    --marker-color: #943e37; /* 마커 배경 색상 */
+
+    position: relative;
+    padding-bottom: 10px;
+    white-space: nowrap;
+    pointer-events: none;
+    border-radius: 5px;
+}
+
+.wedding-map-marker span {
+    display: block;
+    background: var(--marker-color);
+    color: #ffffff; /* 글자 색상 */
+
+    padding: 12px 22px; /* 마커 크기 */
+    font-family: Pretendard, sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+
+    border-radius: 2px; /* 모서리 둥글기 */
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* [수정] 마커 하단 삼각형 */
+.wedding-map-marker::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+
+    border-top: 10px solid var(--marker-color);
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+}
+
+.wedding-map-marker span::before {
+    content: "♡";
+    margin-right: 7px;
+}

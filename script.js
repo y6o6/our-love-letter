@@ -225,10 +225,23 @@ $("#kakaoMapLarge").href = kakaoSearchUrl;
         level: Math.min(14, Math.max(1, Number(UI.mapZoom) || 4))
       });
       // [수정] 예식장 위치 마커
-      new maps.Marker({
-        map,
-        position: coords,
-        title: W.event.venue
+      // [수정] 예식장 커스텀 마커
+      const markerContent = document.createElement("div");
+      markerContent.className = "wedding-map-marker";
+
+      const markerLabel = document.createElement("span");
+      markerLabel.textContent = W.event.venue;
+
+      markerContent.append(markerLabel);
+
+      // [기능] 예식장 위치에 커스텀 마커 표시
+      new maps.CustomOverlay({
+          map: map,
+          position: coords,
+          content: markerContent,
+          xAnchor: 0.5,
+          yAnchor: 1,
+          zIndex: 10
       });
       // [수정] 모바일 스크롤 방해 방지. true로 바꾸면 드래그/확대 허용.
       map.setDraggable(true);
