@@ -231,15 +231,36 @@ $("#kakaoMapLarge").href = kakaoSearchUrl;
         title: W.event.venue
       });
       // [수정] 모바일 스크롤 방해 방지. true로 바꾸면 드래그/확대 허용.
-      map.setDraggable(false);
-      map.setZoomable(false);
+      map.setDraggable(true);
+      map.setZoomable(true);
       // [기능] 지도의 핀과 같은 위치가 카카오맵 크게 보기에서 열립니다.
-      $("#kakaoMapLarge").href = "https://map.kakao.com/link/map/" +
-        encodeURIComponent(W.event.venue) + "," + lat + "," + lng;
+      // [수정] 실제 예식장 장소 ID 검색 및 상세 정보 연결
+      const places = new maps.services.Places();
+
+      const normalize = value => String(value || "")
+          .replace(/\s+/g, "")
+          .replace(/^경기도|^경기/, "");
+
+      places.keywordSearch(W.event.venue, (results, status) => {
+          if (status !== maps.services.Status.OK) return;
+
+          // 다른 지역의 동명 예식장과 혼동하지 않도록 주소 확인
+          const place = results.find(item =>
+              normalize(item.road_address_name) ===
+              normalize(W.event.address)
+          );
+
+          if (place?.id) {
+              const placeUrl = "https://map.kakao.com/link/map/" + place.id;
+
+              $("#kakaoMapLarge").href = placeUrl;
+              $("#kakaoMap").href = placeUrl;
+          }
+      });
       // [기능] 화면 크기/방향 변동에도 마커가 가운데 유지됩니다.
       window.addEventListener("resize", () => {
         map.relayout();
-        map.setCenter(coords);
+        // map.setCenter(coords);
       });
       completed = true;
       clearTimeout(timeout);

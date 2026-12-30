@@ -415,6 +415,7 @@ body {
     background-size: 5px 5px;
     overflow: visible;
     color: white;
+    padding-bottom: 30px;
 }
 .feature-photo:not(.closing-photo) > img {
     aspect-ratio: 4 / 4.25;

@@ -39,7 +39,7 @@
 
   // [수정] 텍스트 카드 없이 메인 위에 반투명 종이만 표시합니다.
   const INTRO = {
-    durationMs: 4200, // [수정] 인트로 전체 시간(ms). 3800~5000 권장.
+    durationMs: 3000, // [수정] 인트로 전체 시간(ms). 3800~5000 권장.
     // [수정] 전체 시간에 대한 각 동작의 시작/종료 비율 (0~1).
     sealStart: .075, sealPeelEnd: .205, sealExitStart: .182, sealExitEnd: .275,
     topStart: .258, topEnd: .575,
