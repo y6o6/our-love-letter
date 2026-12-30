@@ -10,8 +10,8 @@ window.WEDDING = {
     ko: "유석현",
     accounts: [
       { relation: "신랑", name: "유석현", bank: "카카오뱅크", number: "3333-11-6340912" },
-      { relation: "혼주", name: "유재식", bank: "국민은행", number: "240240209305" },
-      { relation: "혼주", name: "이경화", bank: "농협은행", number: "13601415908" },
+      { relation: "혼주", name: "유재식", bank: "국민은행", number: "240-24-0209-305" },
+      { relation: "혼주", name: "이경화", bank: "농협은행", number: "136-01-415908" },
     ],
   },
   bride: {
@@ -19,10 +19,11 @@ window.WEDDING = {
     ko: "송지은",
     accounts: [
       { relation: "신부", name: "송지은", bank: "토스뱅크", number: "1000-4082-5172" },
-      { relation: "혼주", name: "송명선", bank: "국민은행", number: "232210235870" },
-      { relation: "혼주", name: "박은영", bank: "농협은행", number: "20115251166698" },
+      { relation: "혼주", name: "송명선", bank: "농협은행", number: "114-12-044236 " },
+      { relation: "혼주", name: "박은영", bank: "농협은행", number: "2011-5251-166698" },
     ],
   },
+
 
   // 2) 예식 날짜, 시간, 장소
   event: {
