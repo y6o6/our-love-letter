@@ -1052,7 +1052,7 @@ details[open] summary span {
     text-underline-offset: 3px;
 }
 .footer > small {
-    font: 11px var(--serif);
+    font: 11px var(--sans);
     letter-spacing: 0.1em;
     color: var(--muted);
 }

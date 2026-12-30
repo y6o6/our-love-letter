@@ -117,7 +117,8 @@ setText("#eventDateText", koDateTime);
 setText("#calMonth", enMonth.toUpperCase());
 setText("#calYear", year);
 // [수정] 마지막 영역 날짜 뒤의 표시 문구.
-setText("#footerDate", pad(day) + " " + enMonth.toUpperCase() + " " + year + " · OUR WEDDING");
+// setText("#footerDate", pad(day) + " " + enMonth.toUpperCase() + " " + year + " · OUR WEDDING");
+setText("#footerDate", "2027.04.17 · SEOKHYUN & JIEUN");
 
 // 달력 자동 생성: 날짜, 요일, 강조 표시는 이 함수에서 계산.
 // 달력의 모양은 CSS .calendar 및 .wedding-day에서 수정하는 것이 안전합니다.
